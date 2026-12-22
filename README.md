@@ -2,11 +2,15 @@
 
 An original, offline, pixel-art god sandbox. Shape islands, start civilizations, introduce wildlife, and change the course of their history with divine powers. Inspired by the world-sandbox genre; no WorldBox code, artwork, branding, or packaged assets are used.
 
+[**Play in browser**](https://akshatkalkhanda.github.io/genesis-grove/) · [**Download for Mac (Apple silicon) or Windows**](https://github.com/akshatkalkhanda/genesis-grove/releases/latest) · [**Watch gameplay**](https://akshatkalkhanda.github.io/genesis-grove/media/gameplay.mp4)
+
+[![Pixel-art islands with growing settlements in Genesis Grove](docs/media/gameplay.webp)](https://akshatkalkhanda.github.io/genesis-grove/)
+
 ## Play
 
-Download the Mac or Windows desktop packages from the [latest public release](https://github.com/akshatkalkhanda/genesis-grove/releases/latest).
+Open the browser demo, choose **Create world**, then start the simulation or shape the map while time is paused. Saves stay in the browser on this device. Use **Worlds → Export current world** to move a save between the browser and desktop versions.
 
-The browser version works on macOS and Windows with no game dependencies:
+To run the browser version from a local checkout:
 
 ```sh
 npm run dev
