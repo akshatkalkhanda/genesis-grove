@@ -1,5 +1,6 @@
 import { defense_hit } from './defenses.js';
 import { sync_crews } from './crews.js';
+import { vessel_transport } from './transports.js';
 import { food_reserve } from './civic.js';
 import { pack_food, receive_food } from './diets.js';
 import { water_return_plan, water_segment } from './water_navigation.js';
@@ -93,6 +94,8 @@ export function advance_machines(world, dt, level_of, research_costs, budget_of 
             const enemy = world.villages.find(v => v.alive && world.relation_status(v.id, kingdom.id) === 'war');
             if (enemy) world.march(machine, { x: enemy.x, y: enemy.y, route: true }, dt, recipe.speed);
         } else {
+            // Transport orders steer this boat; it neither fishes nor wanders meanwhile.
+            if (vessel_transport(world, machine.id)) { machine.decision = 0; continue; }
             if (!machine.cargo) machine.fishing_timer = Math.min(20, (machine.fishing_timer || 0) + dt);
             if (machine.fishing_timer >= 20 && !machine.cargo) {
                 if (!foe) machine.cargo = 6;

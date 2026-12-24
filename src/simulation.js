@@ -15,6 +15,8 @@ import { initialize_creature, creature_stats, develop_creature, TRAITS } from '.
 import { find_path, can_step } from './pathfinding.js';
 import { advance_sieges, valid_siege_state } from './sieges.js';
 import { plan_armies, army_identity, army_reachable, prune_army_orders, refresh_armies, valid_army_orders } from './army_orders.js';
+import { advance_transports, reconcile_transports, transport_intent, transport_of, transport_order,
+    transport_stores, valid_transports } from './transports.js';
 import { kingdom_plan, diplomatic_choice } from './strategy.js';
 import { BUILDINGS, advance_buildings } from './settlements.js';
 import { DAY_LENGTHS } from './daylight.js';
@@ -147,6 +149,7 @@ export class World {
         this.villages = [];
         this.colonies = [];
         this.voyages = [];
+        this.transports = [];
         this.trades = [];
         this.vehicles = [];
         this.machines = [];
@@ -201,10 +204,12 @@ export class World {
         if (!this.inside(x, y)) return;
         const i = this.index(x, y);
         const before = this.walkable(x, y);
-        if ((this.tiles[i] <= T.SHALLOW) !== (type <= T.SHALLOW)) invalidate_water(this);
+        const shoreline = (this.tiles[i] <= T.SHALLOW) !== (type <= T.SHALLOW);
+        if (shoreline) invalidate_water(this);
         this.tiles[i] = type;
         this.stumps.delete(i);
-        if (before !== this.walkable(x, y)) this.navigation_revision++;
+        // Water routes share this revision, so water <-> mountain must count as well.
+        if (shoreline || before !== this.walkable(x, y)) this.navigation_revision++;
         if (!this.walkable(x, y)) this.roads[i] = 0;
         if (type <= T.SHALLOW) this.fire[i] = 0;
         this.revision++;
@@ -633,7 +638,8 @@ export class World {
         site.siege = 0; site.siege_attacker_id = null;
         if (site.kingdom_id) {
             site.kingdom_id = attacker.id;
-            const crews = new Set(this.machines.map(machine => machine.crew_id));
+            const crews = new Set([...this.machines.map(machine => machine.crew_id),
+                ...this.transports.flatMap(transport => transport.troop_ids)]);
             for (const person of this.people.filter(person => person.village_id === defender.id
                 && person.home_id === site.id)) {
                 // Absent personnel keep a coherent voyage/vehicle assignment under
@@ -664,7 +670,8 @@ export class World {
                     person.prisoner_of = null; person.sentence = 0; person.task = 'Released';
                 }
             }
-            for (const collection of [this.voyages, this.machines, this.vehicles]) {
+            for (const transport of this.transports) if (transport.home_id === defender.id) transport.home_id = captured.id;
+            for (const collection of [this.voyages, this.transports, this.machines, this.vehicles]) {
                 for (const item of collection) {
                     if (item.kingdom_id === defender.id) item.kingdom_id = attacker.id;
                     if (item.recipient_id === defender.id) item.recipient_id = attacker.id;
@@ -704,6 +711,7 @@ export class World {
             }
             this.log(`${defender.name} surrenders to ${attacker.name}; its wars end and its people, towns and stores join the victor.`, 'disaster', defender);
         }
+        reconcile_transports(this);
         prune_army_orders(this);
         for (const order of this.army_orders) {
             if (!order.target_id) continue;
@@ -840,7 +848,7 @@ export class World {
         if (tool === 'lightning') this.log('Thunder breaks the quiet.', 'disaster', { x, y });
         const damage = tool === 'nuke' ? 300 : tool === 'meteor' ? 200 : tool === 'lightning' ? 75 : tool === 'acid' ? 35 : tool === 'erase' ? 1000 : 0;
         for (const list of [this.people, this.animals]) for (const unit of list) {
-            if (unit.voyage_id) continue;
+            if (unit.voyage_id && !this.transports.some(transport => transport.id === unit.voyage_id)) continue;
             if (Math.hypot(unit.x - x, unit.y - y) > r) continue;
             apply_damage(this, unit, damage, tool);
             if (tool === 'bless') unit.health = creature_stats(unit, this.year_length).max_health;
@@ -863,6 +871,9 @@ export class World {
             && (MACHINES[m.kind].domain === 'air' || (MACHINES[m.kind].domain === 'water'
                 ? this.tile(m.x, m.y) <= T.SHALLOW : this.walkable(m.x, m.y))))
             .map(m => m.crew_id));
+        for (const transport of this.transports) if (this.tile(transport.x, transport.y) <= T.SHALLOW) {
+            for (const id of transport.aboard_ids) aboard.add(id);
+        }
         for (const person of this.people) if (person.health <= 0 || (!aboard.has(person.id) && !this.walkable(person.x, person.y))) {
             record_death(this, person);
             const kingdom = this.villages.find(v => v.id === person.village_id);
@@ -910,6 +921,7 @@ export class World {
         }
         const living = new Set(this.villages.filter(v => v.alive).map(v => v.id));
         this.colonies = this.colonies.filter(c => living.has(c.kingdom_id));
+        reconcile_transports(this);
         prune_army_orders(this);
     }
     move(unit, dt, speed) {
@@ -963,12 +975,16 @@ export class World {
         }
         unit.decision = 0;
     }
-    plan_armies(war_targets) {
+    landmass_labels() {
         // Expansion also uses these labels; terrain edits invalidate them immediately.
         if (!this._army_masses || this._army_masses_revision !== this.navigation_revision) {
             this._army_masses = this.landmasses();
             this._army_masses_revision = this.navigation_revision;
         }
+        return this._army_masses;
+    }
+    plan_armies(war_targets) {
+        this.landmass_labels();
         return plan_armies(this, war_targets);
     }
     advance_history() {
@@ -1099,6 +1115,7 @@ export class World {
         this.advance_voyages(dt);
         this.advance_trades(dt);
         this.resolve_sieges(dt);
+        advance_transports(this, dt);
         const war_targets = new Map();
         for (const relation of this.relations) {
             if (relation.status !== 'war') continue;
@@ -1125,7 +1142,7 @@ export class World {
             const modifiers = trait_modifiers(p);
             const v = this.villages.find(v => v.id === p.village_id);
             const home = homes.get(p.home_id) || v;
-            const survival = needs_intent(this, p, dt, decisions, p.prisoner_of ? this.villages.find(k => k.id === p.prisoner_of) : v, home);
+            const survival = needs_intent(this, p, dt, decisions, p.prisoner_of ? this.villages.find(k => k.id === p.prisoner_of) : transport_stores(this, p) || v, home);
             p.attack_timer = Math.max(0, (p.attack_timer || 0) - dt);
             if (p.voyage_id || p.prisoner_of) continue;
             p.decision -= dt;
@@ -1137,7 +1154,7 @@ export class World {
                 p.dx = Math.cos(a); p.dy = Math.sin(a); p.decision = 0.5 + this.random() * 3;
                 if (p.role !== 'soldier') delete p.work_target;
             }
-            const order = p.role === 'soldier' ? army_orders.get(army_identity(p.village_id, p.home_id || p.village_id)) : null;
+            const order = p.role === 'soldier' ? transport_order(this, p) || army_orders.get(army_identity(p.village_id, p.home_id || p.village_id)) : null;
             let holding_position = false;
             const offensive = order && ['march', 'attack'].includes(order.state);
             let march_target = order && home ? offensive && p.age > 5
@@ -1156,7 +1173,7 @@ export class World {
             const aboard = this._crew_assignments?.get(p.id)?.crew_aboard;
             const law = justice_intent(this, p);
             const care = law?.custody ? law : aboard ? crew : survival ? null
-                : law || crew || (v && home ? medical_intent(this, p, v, home, dt) : null);
+                : law || crew || transport_intent(this, p) || (v && home ? medical_intent(this, p, v, home, dt) : null);
             const funeral = !care && !survival && !(enemies && modifiers.aggression === 'aggressive')
                 ? funeral_intent(this, p, dt) : null;
             if (care) { p.task = care.action || p.task; march_target = care.target; holding_position = care.holding; }
@@ -1209,6 +1226,7 @@ export class World {
                     }
                 }
             }
+            const overseas = p.role === 'soldier' && transport_of(this, p.id);
             const camp = v?.buildings?.find(building => building.type === 'camp');
             if (p.role === 'soldier' && !care && !survival && order?.reason === 'peace' && !enemies && camp && v.food > 10) {
                 march_target = { x: camp.x, y: camp.y, route: true, army: true };
@@ -1218,7 +1236,7 @@ export class World {
                     develop_creature(p, 0, this.year_length, dt / this.year_length * 8);
                 }
             }
-            if (p.role === 'soldier' && !care && !survival && home
+            if (p.role === 'soldier' && !care && !survival && home && !overseas
                 && (order?.state === 'retreat' || (enemies && p.health < attributes.max_health * (p.trait === 'careful' ? 0.5 : 0.3)))) {
                 march_target = { x: home.x, y: home.y, route: true, army: true }; p.task = 'Retreating';
             }
@@ -1457,6 +1475,7 @@ export class World {
         }
         for (const effect of this.effects) effect.life -= dt / effect.duration;
         this.effects = this.effects.filter(e => e.life > 0);
+        reconcile_transports(this);
     }
     stats() {
         let trees = 0, land = 0;
@@ -1466,7 +1485,7 @@ export class World {
         return { population: this.people.length, population_limit: this.max_people, inhabited_towns, soldiers: this.people.filter(p => p.role === 'soldier').length, wildlife: this.animals.length, villages: kingdoms, towns: kingdoms + this.colonies.length, trees, land: Math.round(land / this.tiles.length * 100) };
     }
     serialize() {
-        return { format: 'genesis-grove', version: 1, justice: structuredClone(this.justice), land_rules: 1, name: this.name, seed: this.seed, rng: this.rng, time: this.time, tick: this.tick, next_id: this.next_id, scenario: this.scenario, year_length: this.year_length, laws: { ...this.laws }, lighting: { ...this.lighting }, weather: structuredClone(this.weather), weather_clock: this.weather_clock, tsunami_clock: this.tsunami_clock, milestone: this.milestone, tiles: Array.from(this.tiles), ores: Array.from(this.ores), strata: Array.from(this.strata), roads: Array.from(this.roads), vehicles: structuredClone(this.vehicles), machines: structuredClone(this.machines), fire: Array.from(this.fire), fire_spread: Array.from(this.fire_spread), fertility: Array.from(this.fertility), stumps: [...this.stumps].map(([i, s]) => [i, s.biome, s.age]), remains: structuredClone(this.remains), cemeteries: structuredClone(this.cemeteries), water_sources: structuredClone(this.water_sources), people: structuredClone(this.people), animals: structuredClone(this.animals), food_piles: structuredClone(this.food_piles), villages: structuredClone(this.villages), colonies: structuredClone(this.colonies), voyages: structuredClone(this.voyages), trades: structuredClone(this.trades), relations: structuredClone(this.relations), army_orders: structuredClone(this.army_orders), events: structuredClone(this.events) };
+        return { format: 'genesis-grove', version: 1, justice: structuredClone(this.justice), land_rules: 1, name: this.name, seed: this.seed, rng: this.rng, time: this.time, tick: this.tick, next_id: this.next_id, scenario: this.scenario, year_length: this.year_length, laws: { ...this.laws }, lighting: { ...this.lighting }, weather: structuredClone(this.weather), weather_clock: this.weather_clock, tsunami_clock: this.tsunami_clock, milestone: this.milestone, tiles: Array.from(this.tiles), ores: Array.from(this.ores), strata: Array.from(this.strata), roads: Array.from(this.roads), vehicles: structuredClone(this.vehicles), machines: structuredClone(this.machines), fire: Array.from(this.fire), fire_spread: Array.from(this.fire_spread), fertility: Array.from(this.fertility), stumps: [...this.stumps].map(([i, s]) => [i, s.biome, s.age]), remains: structuredClone(this.remains), cemeteries: structuredClone(this.cemeteries), water_sources: structuredClone(this.water_sources), people: structuredClone(this.people), animals: structuredClone(this.animals), food_piles: structuredClone(this.food_piles), villages: structuredClone(this.villages), colonies: structuredClone(this.colonies), voyages: structuredClone(this.voyages), transports: structuredClone(this.transports), trades: structuredClone(this.trades), relations: structuredClone(this.relations), army_orders: structuredClone(this.army_orders), events: structuredClone(this.events) };
     }
     static deserialize(data) {
         const invalid = () => { throw new Error('This is not a valid Genesis Grove world file.'); };
@@ -1592,6 +1611,9 @@ export class World {
                 || !valid_food_cargo(trade.food_cargo, trade.amount))) invalid();
             id(trade.id);
         }
+        if (!valid_transports(data, WIDTH, HEIGHT)) invalid();
+        const transports = new Map((data.transports || []).map(transport => [transport.id, transport]));
+        for (const transport of transports.values()) id(transport.id);
         for (const good of ['food', 'wood', 'copper', 'tin', 'iron', 'coal', 'stardust']) {
             const limit = ['food', 'wood'].includes(good) ? MAX_SAVED_BASIC_STOCK : MAX_SAVED_ORE_STOCK;
             const stores = data.villages.reduce((sum, kingdom) => sum
@@ -1637,7 +1659,8 @@ export class World {
             // Older rebellions retained a known home belonging to their previous kingdom.
             // Unknown references still fail; known foreign homes are repaired on the clone below.
             if (p.home_id !== undefined && !villages.has(p.home_id) && !colonies.has(p.home_id)) invalid();
-            if (p.voyage_id !== undefined && p.voyage_id !== null && (!voyages.has(p.voyage_id) || !voyages.get(p.voyage_id).crew_ids.includes(p.id))) invalid();
+            if (p.voyage_id !== undefined && p.voyage_id !== null && !voyages.get(p.voyage_id)?.crew_ids.includes(p.id)
+                && !transports.get(p.voyage_id)?.aboard_ids.includes(p.id)) invalid();
         }
         const assigned_crew = new Set();
         for (const machine of data.machines || []) {
@@ -1665,6 +1688,7 @@ export class World {
         w.colonies = structuredClone(data.colonies || []);
         w.voyages = structuredClone(data.voyages || []);
         w.trades = structuredClone(data.trades || []);
+        w.transports = structuredClone(data.transports || []);
         w.vehicles = structuredClone(data.vehicles || []);
         w.machines = structuredClone(data.machines || []);
         w.weather = structuredClone(data.weather || []);
@@ -1717,6 +1741,7 @@ export class World {
         for (const person of w.people) initialize_society_person(person, w.villages.find(v => v.id === person.village_id));
         if (data.land_rules === undefined) migrate_farmland(w);
         rebuild_justice(w);
+        reconcile_transports(w);
         return w;
     }
 }

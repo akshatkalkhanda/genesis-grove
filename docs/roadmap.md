@@ -75,9 +75,9 @@ Selection and camera movement must preserve paused simulation state. No save
 schema changes, new vessels, fleet orders or combat are introduced in this slice.
 See [the ship inspection runbook](ship-inspector.md).
 
-### N2 — military transport (planned)
+### N2 — military transport (implemented)
 
-The next transport state machine is:
+See [troop transport](troop-transport.md) for the rules as built. The state machine is:
 
 ```mermaid
 stateDiagram-v2

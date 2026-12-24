@@ -72,15 +72,42 @@ export function water_return_plan(world, boat, docks) {
         if (goal >= 0) break;
     }
     if (goal < 0) return { harbor: null, waypoint: null, status: found_water ? 'unreachable' : 'no_harbor' };
-    const harbor = center(goal, width), here = center(origin, width);
+    return { harbor: center(goal, width), waypoint: next_waypoint(world, cache, boat, goal), status: 'reachable' };
+}
+
+function next_waypoint(world, cache, boat, goal) {
+    const width = world.width, origin = world.index(boat.x, boat.y);
+    const here = center(origin, width);
     const next = center(flow(world, cache, goal)[origin], width);
     // Reach a tile's center before turning. This prevents diagonal corner cutting
     // and makes the route depend only on saved position, even after cache rebuild.
     const ox = boat.x - here.x, oy = boat.y - here.y;
     const dx = next.x - here.x, dy = next.y - here.y;
     const aligned = Math.abs(ox * dy - oy * dx) <= 1e-8 && ox * dx + oy * dy > 0;
-    const waypoint = Math.hypot(ox, oy) <= 1e-8 || aligned ? next : here;
-    return { harbor, waypoint, status: 'reachable' };
+    return Math.hypot(ox, oy) <= 1e-8 || aligned ? next : here;
+}
+
+// 0 means the point is not water; equal labels are connected by water.
+export function water_component(world, x, y) {
+    return world.inside(x, y) ? navigation(world).component[world.index(x, y)] : 0;
+}
+
+export function water_waypoint(world, boat, goal) {
+    const mass = water_component(world, boat.x, boat.y);
+    if (!mass || water_component(world, goal.x, goal.y) !== mass) return null;
+    return next_waypoint(world, navigation(world), boat, world.index(goal.x, goal.y));
+}
+
+// Tile centers from one water point to another; empty when they are not connected.
+export function water_path(world, from, goal) {
+    const mass = water_component(world, from.x, from.y);
+    if (!mass || water_component(world, goal.x, goal.y) !== mass) return [];
+    const end = world.index(goal.x, goal.y), next = flow(world, navigation(world), end), path = [];
+    for (let at = world.index(from.x, from.y); path.length < world.tiles.length; at = next[at]) {
+        path.push(center(at, world.width));
+        if (at === end) break;
+    }
+    return path;
 }
 
 // Traverse every crossed cell, including both neighbors at a diagonal corner.
