@@ -145,6 +145,8 @@ app.whenReady().then(async () => {
             win.setSize(width,768); await delay(200);
             for(const [zoom,level] of [[1,'world'],[3,'town'],[10,'citizen']]) {
                 await click('#zoom-reset'); await set_zoom(zoom);
+                // The level updates on the next drawn frame, which can lag after a hidden window resizes.
+                await wait_for(`genesis.visibility().level===${JSON.stringify(level)}`, `${level} detail at ${width}px`);
                 const v = await js('genesis.visibility()');
                 assert.equal(v.level,level);
                 assert.ok(v.names<=6 && v.activities<=24 && v.settlements<=10);
