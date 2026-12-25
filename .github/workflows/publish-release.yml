@@ -62,16 +62,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cat > notes.md <<'NOTES'
-          Security maintenance release: updated Electron and desktop packaging dependencies.
-
-          Mac and Windows packages passed their platform CI builds, tests, and lint.
-          Local Mac Electron smoke checks also passed. Windows gameplay was not manually tested.
-          Packages are unsigned. Saved-world formats and simulation behavior are unchanged.
-
-          SHA256SUMS is attached for download verification.
-          NOTES
+          # Notes come from the tagged commit, so they always describe this exact version.
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/docs/release-${TAG#v}.md?ref=$TAG" > notes.md
+          test -s notes.md
           mapfile -d '' packages < <(find release -type f \( -name '*.zip' -o -name '*.exe' \) -print0)
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Genesis Grove $TAG — security update" --notes-file notes.md \
+            --title "Genesis Grove $TAG" --notes-file notes.md \
             "${packages[@]}" release/SHA256SUMS

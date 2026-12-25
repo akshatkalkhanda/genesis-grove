@@ -1,6 +1,6 @@
 {
   "name": "genesis-grove",
-  "version": "0.35.1",
+  "version": "0.36.0",
   "description": "An original living-world god sandbox for macOS and Windows",
   "author": "Genesis Grove",
   "license": "MIT",
@@ -36,7 +36,8 @@
     "smoke:land": "electron scripts/smoke-land.cjs",
     "smoke:speed": "electron scripts/smoke-speed.cjs",
     "smoke:clothing": "electron scripts/smoke-clothing.cjs",
-    "smoke:justice": "electron scripts/smoke-justice.cjs"
+    "smoke:justice": "electron scripts/smoke-justice.cjs",
+    "smoke:transports": "electron scripts/smoke-transports.cjs"
   },
   "devDependencies": {
     "electron": "43.8.10",

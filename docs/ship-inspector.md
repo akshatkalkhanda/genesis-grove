@@ -53,9 +53,8 @@ commands or combat mechanics in this milestone.
 5. Let a voyage finish or remove its vessel: stale selection/follow clears without
    opening a different object. Try the card at 1024×768 and 1366×768.
 
-The military transport follow-up is scoped in [the gameplay roadmap](roadmap.md#naval-milestones):
-assemble → embark → sail → land → attack/return. A dedicated occupant and transport
-order model is needed before soldiers can board; ship combat is separate work.
+Boats carrying soldiers also show their orders, troops and provisions, with a Recall
+button; see [troop transport](troop-transport.md). Ship combat is separate work.
 
 In 0.28.0, coastal return information is backed by actual connected-water routes.
 A boat with catch reports an unreachable harbor or full stores honestly; the

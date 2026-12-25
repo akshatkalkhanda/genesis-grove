@@ -76,7 +76,7 @@ app.whenReady().then(async () => {
         await wait_for('document.querySelector("#diplomacy-dialog").open','kingdom inspector');
         await js('document.querySelectorAll("#kingdom-profile details").forEach(d=>d.open=true)');
         const text=await js('document.querySelector("#kingdom-profile").textContent');
-        assert.match(text,/civilian police officers/);assert.match(text,/Civilian jail/);
+        assert.match(text,/civilian police officers?/);assert.match(text,/Civilian jail/);
         assert.match(text,/Theft cases & police/);assert.match(text,/jailed/);
         checks.push('Kingdom inspection shows actual police coverage, civilian jail and witnessed theft record');
         const fs=require('node:fs/promises'),artifacts=path.join(__dirname,'..','artifacts','justice');

@@ -99,12 +99,30 @@ export function initialize_traits(unit, { new_person = false } = {}) {
     return unit;
 }
 
+// Modifiers depend only on the ordered trait ids, and every creature needs them many
+// times per step. Results are shared and frozen; the bound guards against huge imports.
+const MODIFIER_CACHE_LIMIT = 4096;
+const modifier_cache = new Map();
+const no_modifiers = Object.freeze(compute_modifiers([]));
+
 export function trait_modifiers(unit) {
+    const ids = unit?.trait_ids;
+    if (!Array.isArray(ids) || !ids.length) return no_modifiers;
+    const key = ids.length === 1 ? ids[0] : ids.join('\n');
+    let result = modifier_cache.get(key);
+    if (!result) {
+        if (modifier_cache.size >= MODIFIER_CACHE_LIMIT) modifier_cache.clear();
+        result = Object.freeze(compute_modifiers(ids));
+        modifier_cache.set(key, result);
+    }
+    return result;
+}
+
+function compute_modifiers(ids) {
     const result = { strength: 0, intelligence: 0, max_health: 0,
         movement: 1, vision: 1, meal: 1, fertility: 1, lifespan: 1, regen: 0,
         damage_out: 1, learning: 1, luck: 1, aggression: 'neutral', social_in: 0 };
-    if (!Array.isArray(unit?.trait_ids) || !unit.trait_ids.length) return result;
-    for (const id of new Set((Array.isArray(unit?.trait_ids) ? unit.trait_ids : []).map(canonical))) {
+    for (const id of new Set(ids.map(canonical))) {
         for (const [key, value] of Object.entries(by_id.get(id)?.effects || {})) {
             if (key === 'aggression') result.aggression = value;
             else if (ADDITIVE_FIELDS.has(key)) result[key] += value;

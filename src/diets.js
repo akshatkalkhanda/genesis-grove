@@ -165,6 +165,26 @@ export function pack_food(kingdom, amount) {
     return { amount, food_stores: packed };
 }
 
+// Pack an equal ration per traveller from sources that traveller can actually eat.
+// Nothing leaves the kingdom unless every traveller can be provisioned.
+export function pack_rations(kingdom, people, per_head) {
+    if (!Number.isFinite(per_head) || per_head <= 0) return null;
+    reconcile_food(kingdom);
+    const held = { ...kingdom.food_stores }, packed = {};
+    for (const person of people) {
+        let remaining = per_head;
+        for (const source of allowed_sources(person)) {
+            const take = Math.min(held[source] || 0, remaining);
+            if (take <= 0) continue;
+            held[source] -= take; packed[source] = (packed[source] || 0) + take; remaining -= take;
+        }
+        if (remaining > 1e-9) return null;
+    }
+    for (const source of Object.keys(held)) if (held[source] <= 0) delete held[source];
+    kingdom.food_stores = held; kingdom.food = total_stores(held);
+    return { food: total_stores(packed), food_stores: packed };
+}
+
 // Receive the original source mix atomically; failed capacity checks credit nothing.
 export function receive_food(kingdom, cargo) {
     if (!kingdom || typeof kingdom !== 'object' || !valid_food_cargo(cargo)) return false;
