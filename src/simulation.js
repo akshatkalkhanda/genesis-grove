@@ -31,6 +31,7 @@ import { apply_damage, valid_health_history } from './health.js';
 import { prepare_medicine, medical_intent, advance_medicine, valid_medicine } from './medicine.js';
 import { MAX_BUILDINGS, advance_civic, farm_target, food_reserve, food_secure } from './civic.js';
 import { prepare_crews, crew_intent } from './crews.js';
+import { sample_trends, valid_trends, restore_trends } from './trends.js';
 export const WIDTH = 192;
 export const HEIGHT = 128;
 export const T = Object.freeze({ OCEAN: 0, SHALLOW: 1, SAND: 2, GRASS: 3, FOREST: 4, HILL: 5, MOUNTAIN: 6, LAVA: 7, ASH: 8, JUNGLE: 9, SAVANNA: 10, SNOW: 11, MAPLE: 12, MUSHROOM: 13, CRYSTAL: 14, CELESTIAL: 15, DESERT: 16 });
@@ -158,6 +159,7 @@ export class World {
         this.laws = { natural_events: false, rebellions: false, diplomacy: this.scenario === 'hundred', expansion: true };
         this.milestone = 0;
         this.events = [];
+        this.trends = [];
         this.justice = empty_justice();
         rebuild_justice(this);
         this.effects = [];
@@ -1457,6 +1459,7 @@ export class World {
         }
         for (const effect of this.effects) effect.life -= dt / effect.duration;
         this.effects = this.effects.filter(e => e.life > 0);
+        sample_trends(this);
     }
     stats() {
         let trees = 0, land = 0;
@@ -1466,7 +1469,7 @@ export class World {
         return { population: this.people.length, population_limit: this.max_people, inhabited_towns, soldiers: this.people.filter(p => p.role === 'soldier').length, wildlife: this.animals.length, villages: kingdoms, towns: kingdoms + this.colonies.length, trees, land: Math.round(land / this.tiles.length * 100) };
     }
     serialize() {
-        return { format: 'genesis-grove', version: 1, justice: structuredClone(this.justice), land_rules: 1, name: this.name, seed: this.seed, rng: this.rng, time: this.time, tick: this.tick, next_id: this.next_id, scenario: this.scenario, year_length: this.year_length, laws: { ...this.laws }, lighting: { ...this.lighting }, weather: structuredClone(this.weather), weather_clock: this.weather_clock, tsunami_clock: this.tsunami_clock, milestone: this.milestone, tiles: Array.from(this.tiles), ores: Array.from(this.ores), strata: Array.from(this.strata), roads: Array.from(this.roads), vehicles: structuredClone(this.vehicles), machines: structuredClone(this.machines), fire: Array.from(this.fire), fire_spread: Array.from(this.fire_spread), fertility: Array.from(this.fertility), stumps: [...this.stumps].map(([i, s]) => [i, s.biome, s.age]), remains: structuredClone(this.remains), cemeteries: structuredClone(this.cemeteries), water_sources: structuredClone(this.water_sources), people: structuredClone(this.people), animals: structuredClone(this.animals), food_piles: structuredClone(this.food_piles), villages: structuredClone(this.villages), colonies: structuredClone(this.colonies), voyages: structuredClone(this.voyages), trades: structuredClone(this.trades), relations: structuredClone(this.relations), army_orders: structuredClone(this.army_orders), events: structuredClone(this.events) };
+        return { format: 'genesis-grove', version: 1, justice: structuredClone(this.justice), land_rules: 1, name: this.name, seed: this.seed, rng: this.rng, time: this.time, tick: this.tick, next_id: this.next_id, scenario: this.scenario, year_length: this.year_length, laws: { ...this.laws }, lighting: { ...this.lighting }, weather: structuredClone(this.weather), weather_clock: this.weather_clock, tsunami_clock: this.tsunami_clock, milestone: this.milestone, tiles: Array.from(this.tiles), ores: Array.from(this.ores), strata: Array.from(this.strata), roads: Array.from(this.roads), vehicles: structuredClone(this.vehicles), machines: structuredClone(this.machines), fire: Array.from(this.fire), fire_spread: Array.from(this.fire_spread), fertility: Array.from(this.fertility), stumps: [...this.stumps].map(([i, s]) => [i, s.biome, s.age]), remains: structuredClone(this.remains), cemeteries: structuredClone(this.cemeteries), water_sources: structuredClone(this.water_sources), people: structuredClone(this.people), animals: structuredClone(this.animals), food_piles: structuredClone(this.food_piles), villages: structuredClone(this.villages), colonies: structuredClone(this.colonies), voyages: structuredClone(this.voyages), trades: structuredClone(this.trades), relations: structuredClone(this.relations), army_orders: structuredClone(this.army_orders), events: structuredClone(this.events), trends: structuredClone(this.trends) };
     }
     static deserialize(data) {
         const invalid = () => { throw new Error('This is not a valid Genesis Grove world file.'); };
@@ -1658,10 +1661,12 @@ export class World {
             relation_keys.add(`${r.a}:${r.b}`);
         }
         if (!valid_army_orders(data)) invalid();
+        if (!valid_trends(data, { max_people: MAX_PEOPLE, max_animals: 350 })) invalid();
         const w = new World({ preset: 'empty', inhabited: false });
         for (const k of ['name', 'seed', 'rng', 'time', 'tick', 'next_id', 'people', 'animals', 'villages', 'events']) w[k] = structuredClone(data[k]);
         w.relations = structuredClone(data.relations || []);
         w.army_orders = structuredClone(data.army_orders || []);
+        w.trends = restore_trends(data);
         w.colonies = structuredClone(data.colonies || []);
         w.voyages = structuredClone(data.voyages || []);
         w.trades = structuredClone(data.trades || []);
