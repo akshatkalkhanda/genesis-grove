@@ -140,19 +140,19 @@ let inspected_unit = null;
 let followed_unit_id = null;
 let inspect_start = null;
 let pointer_down = false, panning = false, last_pointer = null, paint_elapsed = 0, last_paint = null;
-let toast_timer, zoom_voice_timer, tool_voice_timer;
+let toast_timer;
 const audio = new GameAudio();
 const saves = create_save_ui({
     get_world: () => world, is_started: () => world_started, replace: replace_world,
     after_load: () => { if (!$('start-screen').hidden) show_start_ready(); },
     pause: set_pause, is_paused: () => paused, notify: toast,
-    feedback: (kind, text) => audio.feedback(kind, text)
+    play_sound: kind => audio.play(kind)
 });
 let world_started = false;
 function toast(message) {
     $('toast').textContent = message; $('toast').hidden = false;
     clearTimeout(toast_timer); toast_timer = setTimeout(() => { $('toast').hidden = true; }, 3300);
-    audio.feedback(/^Saved /.test(message) ? 'save' : /^Restored/.test(message) ? 'load' : 'ui', message,
+    audio.play(/^Saved /.test(message) ? 'save' : /^Restored/.test(message) ? 'load' : 'ui',
         { key: 'notice', interval: 500 });
 }
 const character_editor = bind_character_ui({
@@ -263,7 +263,7 @@ $('toggle-controls').onclick = () => {
 };
 $('brush').oninput = () => { brush = Number($('brush').value); renderer.brush = tool === 'lightning' ? 2 : brush; $('brush-value').textContent = `${brush} ${brush === 1 ? 'tile' : 'tiles'}`; };
 function set_pause(value) {
-    if (world_started && paused !== value) audio.feedback(value ? 'pause' : 'resume', value ? 'Time paused' : 'Time running');
+    if (world_started && paused !== value) audio.play(value ? 'pause' : 'resume');
     paused = value; $('pause').textContent = paused ? '▶ Resume' : 'Ⅱ Pause'; $('pause').setAttribute('aria-label', paused ? 'Resume time' : 'Pause time'); $('paused-banner').hidden = !paused;
     update_world_guidance();
 }
@@ -271,7 +271,7 @@ $('pause').onclick = () => set_pause(!paused);
 function set_speed(value) {
     if (value !== speed) accumulator = 0;
     speed = value;
-    audio.feedback('resume', `Time speed ${value} times`, { key: 'speed', interval: 150 });
+    audio.play('resume', { key: 'speed', interval: 150 });
     for (const button of document.querySelectorAll('[data-speed]')) button.classList.toggle('active', Number(button.dataset.speed) === speed);
 }
 for (const button of document.querySelectorAll('[data-speed]')) button.onclick = () => { set_speed(Number(button.dataset.speed)); set_pause(false); };
@@ -286,12 +286,7 @@ $('zoom-slider').oninput = () => {
     renderer.stop_motion(); renderer.zoom_at(zoom / renderer.zoom, undefined, undefined, true); update_zoom();
     zoom_feedback();
 };
-function zoom_feedback() {
-    audio.play('zoom', { interval: 110 });
-    clearTimeout(zoom_voice_timer);
-    zoom_voice_timer = setTimeout(() => audio.speak(`Zoom ${Math.round(renderer.zoom_goal * 100)} percent`,
-        { key: 'camera', interval: 800 }), 220);
-}
+function zoom_feedback() { audio.play('zoom', { interval: 110 }); }
 function manual_zoom(multiplier, x, y) {
     end_pointer(); followed_unit_id = null; renderer.pointer = null;
     renderer.zoom_at(multiplier, x, y); update_zoom();
@@ -301,7 +296,7 @@ $('zoom-in').onclick = () => manual_zoom(1.15);
 $('zoom-out').onclick = () => manual_zoom(1 / 1.15);
 $('zoom-reset').onclick = $('fit').onclick = () => {
     end_pointer(); followed_unit_id = null; renderer.fit(); update_zoom();
-    clearTimeout(zoom_voice_timer); audio.feedback('zoom', 'Whole world view');
+    audio.play('zoom');
 };
 $('borders').onclick = () => { renderer.borders = !renderer.borders; $('borders').classList.toggle('active', renderer.borders); };
 $('inspect').onclick = () => $('observe').click();
@@ -380,9 +375,6 @@ function paint_tile(tile, continuous = false) {
     if (outcome?.ok !== false) {
         const screen_x = renderer.origin.x + tile.x * 6 * renderer.scale;
         audio.play(tool_sound(tool), { key: 'brush', interval: 140, pan: screen_x / renderer.width * 2 - 1 });
-        clearTimeout(tool_voice_timer);
-        const name = $('selected-name').textContent;
-        tool_voice_timer = setTimeout(() => audio.speak(`${name} applied`, { key: 'brush', interval: 1800 }), 180);
     }
 }
 const canvas = $('world');
@@ -441,7 +433,7 @@ function end_pointer(event) {
     }
     touch_camera.cancel();
     if (inspect_start && event?.type === 'pointerup' && !panning) inspect_click(local_point(event));
-    if (panning && event?.type === 'pointerup') audio.feedback('pan', 'Camera moved', { interval: 1200 });
+    if (panning && event?.type === 'pointerup') audio.play('pan', { interval: 1200 });
     inspect_start = null;
     pointer_down = false; panning = false; last_paint = null; canvas.style.cursor = tool === 'inspect' ? 'grab' : 'crosshair';
     if (event && canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
@@ -550,8 +542,7 @@ function inspect_click(p) {
     inspected_unit = ship || (army ? { kind: 'army', id: army.home_id, kingdom_id: army.kingdom_id }
         : found ? { kind: found.kind, id: found.unit.id } : null);
     renderer.selected_unit_id = found?.unit.id || null;
-    audio.feedback('inspect', ship ? `${ship_summary(world, ship)?.title || 'Ship'}, selected` : army ? `Army, ${count_label(army.count, 'soldier')}`
-        : found ? `${found.unit.name || found.unit.species}, selected` : 'Inspecting land');
+    audio.play('inspect');
     followed_unit_id = null;
     const card = $('entity-card'); card.hidden = !inspected_unit;
     if (!inspected_unit) {
@@ -1462,7 +1453,7 @@ window.addEventListener('keydown', event => {
     const movement = { a: [45, 0], d: [-45, 0], w: [0, 45], s: [0, -45] }[event.key.toLowerCase()];
     if (movement) {
         followed_unit_id = null; renderer.pan_by(...movement);
-        audio.feedback('pan', 'Camera moved', { key: 'camera-pan', interval: 1200 });
+        audio.play('pan', { key: 'camera-pan', interval: 1200 });
     }
     update_zoom();
 });
@@ -1528,5 +1519,4 @@ show_tools(); select_tool('inspect'); update_ui(); show_start_home(); requestAni
 window.genesis = Object.freeze({ snapshot: () => world.serialize(), stats: () => world.stats(),
     camera: () => ({ width: renderer.width, height: renderer.height, base: renderer.base,
         zoom: renderer.zoom, origin: renderer.origin }), visibility: () => ({ ...renderer.visibility }),
-    audio: () => ({ ...audio.metrics, enabled: audio.settings.enabled, speaking: audio.speaking,
-        pending: Boolean(audio.pending), local_voices: audio.voices().length, speech_error: audio.speech_error }) });
+    audio: () => ({ ...audio.metrics, enabled: audio.settings.enabled }) });

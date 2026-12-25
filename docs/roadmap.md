@@ -22,7 +22,7 @@ balance work](survival-and-disasters.md). Version 0.23.0 repairs distant-family 
 clutter. [Investigation and limits](generations-and-map-readability.md).
 Version 0.24.0 exposes kings and heirs, records new reigns and prioritizes eligible adult direct children during succession. [Rules and UI](kings-and-succession.md).
 Version 0.25.0 adds smooth anchored zoom, touch gesture protection and progressive
-map detail, plus action sounds and local spoken feedback. [Audio coverage](audio-feedback.md). [Camera controls and visibility levels](zoom-and-visibility.md).
+map detail, plus action sounds. [Audio coverage](audio-feedback.md). [Camera controls and visibility levels](zoom-and-visibility.md).
 Version 0.25.1 validates two populated save snapshots over long runs and fixes event
 sound classification. [Stability results and limits](stability-pass-0.25.1.md).
 Version 0.26.0 adds visible attacker-owned town sieges and capital surrender, with
