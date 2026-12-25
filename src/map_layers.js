@@ -1,9 +1,12 @@
+import { count_label } from './labels.js';
+import { water_path } from './water_navigation.js';
+
 export const MAP_LAYERS = Object.freeze({
     terrain: 'Terrain', political: 'Kingdoms', armies: 'Armies', routes: 'Routes', resources: 'Resources'
 });
 export function layer_summary(world, layer) {
-    if (layer === 'armies') return `${world.armies.filter(a => a.count > 0).length} armies · ${world.armies.filter(a => ['march', 'attack'].includes(a.state)).length} campaigning`;
-    if (layer === 'routes') return `${world.trades.length} trade shipments · ${world.voyages.length} settler journeys`;
+    if (layer === 'armies') return `${count_label(world.armies.filter(a => a.count > 0).length, 'army', 'armies')} · ${world.armies.filter(a => ['march', 'attack'].includes(a.state)).length} campaigning`;
+    if (layer === 'routes') return `${count_label(world.trades.length, 'trade shipment')} · ${count_label(world.voyages.length, 'settler journey')}${world.transports.length ? ` · ${count_label(world.transports.length, 'troop transport')}` : ''}`;
     if (layer === 'resources') return `${world.ores.reduce((n, ore) => n + (ore > 0 ? 1 : 0), 0)} remaining deposit tiles · copper / tin / iron / coal / stardust`;
     return layer === 'terrain' ? 'Terrain and biomes · political tint hidden' : 'Kingdom borders and banners';
 }
@@ -24,6 +27,15 @@ export function draw_map_layer(c, world, layer, cell) {
         for (const trade of world.trades) {
             const from = kingdoms.get(trade.from_id), to = kingdoms.get(trade.to_id);
             if (from && to) routes.push({ x: from.x, y: from.y, tx: to.x, ty: to.y, color: '#9ad6e5' });
+        }
+        // Troops follow connected water, so draw the tiles still ahead of the vessel.
+        for (const order of world.transports) {
+            const site = ['sail', 'land', 'attack'].includes(order.stage) ? order.coast : order.port;
+            const path = site ? water_path(world, order, { x: site.water_x, y: site.water_y }) : [];
+            if (path.length < 2) continue;
+            c.strokeStyle = '#ff9d8a'; c.lineWidth = 1.5; c.setLineDash([5, 4]); c.beginPath();
+            path.forEach((point, index) => c[index ? 'lineTo' : 'moveTo'](point.x * cell, point.y * cell));
+            c.stroke(); c.setLineDash([]);
         }
         for (const route of routes) {
             c.strokeStyle = route.color; c.lineWidth = 1.5; c.setLineDash([5, 4]);

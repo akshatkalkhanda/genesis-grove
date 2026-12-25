@@ -1,12 +1,16 @@
 import { MACHINES } from './machines.js';
 import { technology_level } from './simulation.js';
 import { water_return_plan } from './water_navigation.js';
+import { TRANSPORT, TRANSPORT_REASONS, TRANSPORT_STAGES, vessel_transport } from './transports.js';
 import { MAX_FOOD_STORES } from './diets.js';
 
-const COLLECTIONS = ['voyages', 'trades', 'machines'];
+export const SHIP_COLLECTIONS = Object.freeze(['voyages', 'trades', 'machines', 'transports']);
+const COLLECTIONS = SHIP_COLLECTIONS;
 const selection_for = (collection, id) => ({ kind: 'ship', collection, id });
-const is_ship = (collection, vessel) => collection === 'machines'
-    ? vessel.kind === 'boat' : vessel.kind === 'ship';
+// A transport with a hull is shown as that boat; only a lifeboat is drawn by itself.
+export const is_ship = (collection, vessel) => collection === 'machines' ? vessel.kind === 'boat'
+    : collection === 'transports' ? vessel.boat_id === null && vessel.aboard_ids.length > 0
+        : vessel.kind === 'ship';
 const kingdom_of = (world, id) => world.villages.find(kingdom => kingdom.id === id) || null;
 
 function selected_vessel(world, selection) {
@@ -19,7 +23,7 @@ function selected_vessel(world, selection) {
 export function ship_position(world, selection) {
     const vessel = selected_vessel(world, selection);
     if (!vessel) return null;
-    if (selection.collection === 'machines') return { x: vessel.x, y: vessel.y };
+    if (['machines', 'transports'].includes(selection.collection)) return { x: vessel.x, y: vessel.y };
     const from = selection.collection === 'trades' ? kingdom_of(world, vessel.from_id) : vessel;
     const to = selection.collection === 'trades' ? kingdom_of(world, vessel.to_id)
         : { x: vessel.target_x, y: vessel.target_y };
@@ -76,6 +80,26 @@ function boat_activity(world, boat, owner, crew) {
     return { activity: 'Fishing', reason: 'A crewed boat collects food on a bounded fishing timer.' };
 }
 
+// Read-only view of a saved transport order. Destination follows the current leg.
+function transport_details(world, transport, owner) {
+    const target = [...world.villages, ...world.colonies].find(site => site.id === transport.target_id);
+    const people = ids => ids.map(id => world.people.find(person => person.id === id))
+        .filter(person => person && person.health > 0);
+    const members = people(transport.aboard_ids);
+    const outbound = ['sail', 'land', 'attack'].includes(transport.stage);
+    const collecting = transport.stage === 'return' && !transport.homeward
+        && transport.troop_ids.length > transport.aboard_ids.length;
+    const { food, food_stores, water } = transport.provisions;
+    return { title: transport.boat_id === null ? 'Lifeboat' : 'Troop transport', category: 'Military transport',
+        activity: TRANSPORT_STAGES[transport.stage], reason: TRANSPORT_REASONS[transport.reason],
+        origin: endpoint(transport.port, 'Boarding site', owner?.id),
+        destination: outbound ? endpoint(transport.coast, `Landing near ${target?.name || 'former target'}`)
+            : collecting ? endpoint(transport.coast, 'Pickup coast') : endpoint(transport.port, 'Home harbor', owner?.id),
+        passengers: { members, capacity: TRANSPORT.capacity, ashore: transport.troop_ids.length - members.length },
+        cargo: { good: 'food', label: 'provisions', amount: food, water, sources: { ...food_stores } },
+        transport: { id: transport.id, stage: transport.stage, can_recall: transport.stage !== 'return' } };
+}
+
 // Missing records return null. Unmodeled hull health, passenger roles and cargo stay null.
 export function ship_summary(world, selection) {
     const vessel = selected_vessel(world, selection), point = ship_position(world, selection);
@@ -85,7 +109,7 @@ export function ship_summary(world, selection) {
     const summary = { key: `${collection}:${vessel.id}`, selection: selection_for(collection, vessel.id),
         vessel, title: '', category: '', owner, point, health: null, crew: null, passengers: null,
         cargo: null, origin: null, destination: null, boarding_point: null, progress: null, route: null,
-        activity: '', reason: '' };
+        activity: '', reason: '', transport: null };
     if (collection === 'voyages') {
         summary.title = 'Settler ship'; summary.category = 'Settlement voyage';
         summary.crew = { label: 'Settlers', aboard: true, members: (vessel.crew_ids || [])
@@ -113,6 +137,8 @@ export function ship_summary(world, selection) {
         summary.activity = cancelled ? 'Shipment awaiting review' : 'Delivering cargo';
         summary.reason = cancelled ? 'The next simulation step cancels or refunds an invalid shipment.'
             : 'An actual shipment moves between these kingdoms; no separate crew or hull health is modeled.';
+    } else if (collection === 'transports') {
+        Object.assign(summary, transport_details(world, vessel, owner));
     } else {
         const member = world.people.find(person => person.id === vessel.crew_id && person.health > 0);
         summary.title = 'Coastal boat'; summary.category = 'Fishing and coastal operations';
@@ -123,8 +149,10 @@ export function ship_summary(world, selection) {
         if (!summary.crew.aboard && member && vessel.boarding) {
             summary.boarding_point = endpoint(vessel.boarding, 'Crew boarding point', owner?.id);
         }
+        const order = vessel_transport(world, vessel.id);
+        if (order) Object.assign(summary, transport_details(world, order, owner));
     }
-    if (collection !== 'machines') {
+    if (['voyages', 'trades'].includes(collection)) {
         summary.progress = vessel.progress;
         summary.route = { from: summary.origin, to: summary.destination, progress: vessel.progress };
     }
