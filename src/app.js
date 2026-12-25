@@ -7,6 +7,7 @@ import { FORESTRY, is_tree_site } from './forestry.js';
 import { MAP_LAYERS, layer_summary } from './map_layers.js';
 import { army_summary, rebuild_armies } from './army_inspector.js';
 import { ship_summary, ship_position } from './ship_inspector.js';
+import { recall_transport } from './transports.js';
 import { create_save_ui } from './save_ui.js';
 import { WEATHER } from './weather.js';
 import { World, WIDTH, HEIGHT, T, TERRAIN_NAMES, TECH_AGES, RESEARCH_COSTS, RESEARCH_BUILDINGS, RACES, ANIMALS, technology_level } from './simulation.js';
@@ -606,7 +607,9 @@ function update_ship_card() {
         row.append(name, text); card.append(row); return row;
     };
     if (summary.health) line('Health', `${Math.ceil(summary.health.current)} / ${summary.health.max}`);
-    if (summary.cargo) line('Cargo', `${summary.cargo.amount.toLocaleString(undefined, { maximumFractionDigits: 1 })} ${summary.cargo.label}`);
+    if (summary.passengers) line('Soldiers aboard', `${summary.passengers.members.length} / ${summary.passengers.capacity}${summary.passengers.ashore ? ` · ${summary.passengers.ashore} ashore` : ''}`);
+    if (summary.transport) line('Provisions', `${Math.floor(summary.cargo.amount)} food · ${summary.cargo.water} water`);
+    else if (summary.cargo) line('Cargo', `${summary.cargo.amount.toLocaleString(undefined, { maximumFractionDigits: 1 })} ${summary.cargo.label}`);
     const location = point => `${point.label} · ${point.x.toFixed(1)}, ${point.y.toFixed(1)}`;
     if (summary.destination) line('Destination', location(summary.destination));
     if (summary.route) {
@@ -635,12 +638,23 @@ function update_ship_card() {
         if (followed_unit_id) { renderer.focus(point.x, point.y, 4); update_zoom(); }
         update_ship_card();
     };
-    actions.append(focus, follow); card.append(actions);
+    actions.append(focus, follow);
+    if (summary.transport?.can_recall) {
+        const recall = document.createElement('button'); recall.dataset.action = 'recall-transport';
+        recall.textContent = 'Recall'; recall.title = 'End this campaign and bring the soldiers home';
+        recall.onclick = () => {
+            if (ship_key(inspected_unit) !== key) return;
+            if (recall_transport(world, summary.transport.id)) toast('Recall ordered. The soldiers will return by ship.');
+            update_ship_card();
+        };
+        actions.append(recall);
+    }
+    card.append(actions);
     const detail = [line('Vessel', `${summary.category} · #${summary.vessel.id}`)];
     if (!summary.health) detail.push(line('Hull health', 'Not modeled'));
     if (!summary.cargo) detail.push(line('Cargo', 'Not modeled'));
     if (!summary.crew) detail.push(line('Crew', 'Not modeled'));
-    detail.push(line('Passengers', summary.selection.collection === 'voyages' ? 'Not modeled separately' : 'Not modeled'));
+    if (!summary.passengers) detail.push(line('Passengers', summary.selection.collection === 'voyages' ? 'Not modeled separately' : 'Not modeled'));
     if (!summary.destination) detail.push(line('Destination', 'No directed route'));
     if (summary.boarding_point) detail.push(line('Crew boarding point', location(summary.boarding_point)));
     detail.push(line('Position', `${summary.point.x.toFixed(1)}, ${summary.point.y.toFixed(1)}`));
@@ -666,11 +680,22 @@ function update_ship_card() {
         }
         detail.push(crew);
     }
+    if (summary.passengers?.members.length) {
+        const roster = document.createElement('div'); roster.className = 'ship-crew';
+        const label = document.createElement('strong'); label.textContent = 'Soldiers aboard'; roster.append(label);
+        for (const person of summary.passengers.members) {
+            const name = document.createElement('span'); name.className = 'ship-settler';
+            name.textContent = `${person.name} · #${person.id}`; roster.append(name);
+        }
+        detail.push(roster);
+    }
     if (summary.cargo?.sources) detail.push(line('Cargo sources', Object.entries(summary.cargo.sources)
         .map(([source, amount]) => `${source.replaceAll('_', ' ')} ${amount.toLocaleString(undefined, { maximumFractionDigits: 1 })}`).join(' · ')));
     const note = document.createElement('p'); note.className = 'army-explanation';
-    note.textContent = summary.selection.collection === 'machines'
-        ? 'Coastal boats fish and return food to a dock. Their health, assigned sailor and stored catch are simulated. They do not carry an army.'
+    note.textContent = summary.transport
+        ? 'Kingdoms at war use a crewed boat when no enemy town can be reached by land. Soldiers board from their own garrison, eat the provisions aboard and follow normal land orders after landing. Ships do not fight each other.'
+        : summary.selection.collection === 'machines'
+        ? 'Coastal boats fish and return food to a dock. Their health, assigned sailor and stored catch are simulated. In wartime a free boat may carry soldiers overseas.'
         : summary.selection.collection === 'voyages'
             ? 'This voyage carries the named settlers to establish an outpost. Launch supplies are spent on departure; no remaining cargo or ship health is simulated.'
             : 'This shipment moves the recorded cargo between kingdoms. Separate ship health, crew and passenger records are not simulated.';

@@ -188,6 +188,11 @@ export function water_intent(world, unit) {
 // only at their own dock, never by drawing remote water while at sea.
 export function service_water(world, unit, kingdom) {
     if (drink_carried(unit, world)) return true;
+    if (unit.voyage_id && kingdom?.water >= 1) { // Finite casks aboard a troop transport.
+        kingdom.water--;
+        unit.needs.hydration = Math.min(100, unit.needs.hydration + WATER.drink_nutrition);
+        return true;
+    }
     if (!kingdom || unit.voyage_id) return false;
     const custody = world._justice_custody?.get(unit.id);
     let point = custody?.case.status === 'jailed' ? custody.station
