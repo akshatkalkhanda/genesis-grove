@@ -5,7 +5,8 @@ import { draw_compact, home_populations, settlement_labels, map_detail } from '.
 import { Camera } from './camera.js';
 import { draw_map_layer } from './map_layers.js';
 import { army_visible, army_badge_hit, army_target, siege_markers, siege_badge_layout } from './army_inspector.js';
-import { ship_position } from './ship_inspector.js';
+import { SHIP_COLLECTIONS, is_ship, ship_position } from './ship_inspector.js';
+import { vessel_transport } from './transports.js';
 import { draw_weather } from './weather_art.js';
 import { WIDTH, HEIGHT, T, TECH_AGES, technology_level } from './simulation.js';
 import { creature_stats } from './creatures.js';
@@ -55,6 +56,17 @@ export class Renderer extends Camera {
             && army_visible(army, this.layer, this.selected_kingdom_id, this.selected_army)
             && army_badge_hit(army, point, this.origin, this.scale));
     }
+    // One mark per soldier aboard, so a laden transport differs from a fishing boat.
+    troop_pips(c, transport, color = '#e8e3c9') {
+        const x = transport.x * CELL, y = transport.y * CELL, count = transport.aboard_ids.length;
+        draw_compact(c, x, y, this.sprite_factor(0.42), () => {
+            for (let i = 0; i < count; i++) {
+                const px = x - count * 2 + i * 4;
+                c.fillStyle = '#10242c'; c.fillRect(px - 0.5, y + 8.5, 4, 5);
+                c.fillStyle = color; c.fillRect(px, y + 9, 3, 4);
+            }
+        });
+    }
     sprite_factor(factor) {
         // Grow detail at town zoom, then stop artwork growth at four screen pixels
         // per artwork pixel. Saved anchors and the camera scale stay unchanged.
@@ -64,8 +76,8 @@ export class Renderer extends Camera {
         // Match the compact hull/sail extents rather than a broad world-radius.
         // A small screen-space minimum keeps tiny zoomed-out vessels clickable.
         let selected = null, distance = Infinity;
-        for (const collection of ['voyages', 'trades', 'machines']) for (const vessel of world[collection]) {
-            if (vessel.kind !== (collection === 'machines' ? 'boat' : 'ship')) continue;
+        for (const collection of SHIP_COLLECTIONS) for (const vessel of world[collection]) {
+            if (!is_ship(collection, vessel)) continue;
             const selection = { kind: 'ship', collection, id: vessel.id };
             const anchor = ship_position(world, selection);
             if (!anchor) continue;
@@ -326,6 +338,16 @@ export class Renderer extends Camera {
             const kingdom = kingdoms.get(machine.kingdom_id);
             draw_compact(c, machine.x * CELL, machine.y * CELL, this.sprite_factor(0.42),
                 () => draw_machine(c, machine, kingdom, now, technology_level(kingdom)));
+            const order = machine.kind === 'boat' && vessel_transport(world, machine.id);
+            if (order) this.troop_pips(c, order, kingdom?.color);
+        }
+        for (const raft of world.transports) if (is_ship('transports', raft)) {
+            const x = raft.x * CELL, y = raft.y * CELL;
+            draw_compact(c, x, y, this.sprite_factor(0.42), () => {
+                c.fillStyle = '#352d26'; c.fillRect(x - 6, y + 1, 12, 3);
+                c.fillStyle = '#8e724e'; c.fillRect(x - 5, y, 10, 2);
+            });
+            this.troop_pips(c, raft, kingdoms.get(raft.kingdom_id)?.color);
         }
         for (const animal of world.animals.filter(visible)) {
             if (detail.people || animal.id === this.selected_unit_id) draw_compact(c, animal.x * CELL, animal.y * CELL, this.sprite_factor(0.55),

@@ -7,6 +7,7 @@ import { FORESTRY, is_tree_site } from './forestry.js';
 import { MAP_LAYERS, layer_summary } from './map_layers.js';
 import { army_summary, rebuild_armies } from './army_inspector.js';
 import { ship_summary, ship_position } from './ship_inspector.js';
+import { recall_transport } from './transports.js';
 import { create_save_ui } from './save_ui.js';
 import { WEATHER } from './weather.js';
 import { World, WIDTH, HEIGHT, T, TERRAIN_NAMES, TECH_AGES, RESEARCH_COSTS, RESEARCH_BUILDINGS, RACES, ANIMALS, technology_level } from './simulation.js';
@@ -30,6 +31,9 @@ import { MEDICAL_BUILDINGS } from './medicine.js';
 import { bind_character_ui } from './character_ui.js';
 import { life_stage } from './needs.js';
 import { DIET_CATALOG } from './diets.js';
+import { count_label } from './labels.js';
+import { filter_events } from './history_filter.js';
+import { bind_trends_ui } from './trends_ui.js';
 const $ = id => document.getElementById(id);
 function kingdom_flag(kingdom) {
     const flag = document.createElement('canvas'); flag.width = 40; flag.height = 28;
@@ -209,6 +213,9 @@ function select_tool(id) {
         button.setAttribute('aria-pressed', String(button.dataset.tool === id));
     }
 }
+// Narrow windows have room for the tool catalog or the world drawer, not both.
+const single_drawer = matchMedia('(max-width: 1199px)');
+function close_world_info() { document.body.classList.remove('info-open'); $('world-info').classList.remove('active'); }
 function show_tools() {
     $('catalog-summary').textContent = CATALOG_INFO[category];
     $('tools').replaceChildren();
@@ -239,6 +246,7 @@ for (const tab of document.querySelectorAll('[data-category]')) tab.onclick = ()
     category = tab.dataset.category;
     for (const other of document.querySelectorAll('[data-category]')) other.setAttribute('aria-selected', String(other === tab));
     show_tools();
+    if (single_drawer.matches) close_world_info();
     if (already_open) select_tool('inspect');
     else select_tool(TOOLS[category].some(t => t[0] === tool) ? tool : TOOLS[category][0][0]);
 };
@@ -472,7 +480,7 @@ function inspect(p) {
     const army = renderer.army_at(world, p);
     if (army) {
         const box = $('world-tooltip');
-        box.textContent = `${world.villages.find(v => v.id === army.kingdom_id)?.name || 'Kingdom'} · ${army.count} soldiers · click banner to inspect`;
+        box.textContent = `${world.villages.find(v => v.id === army.kingdom_id)?.name || 'Kingdom'} · ${count_label(army.count, 'soldier')} · click banner to inspect`;
         box.hidden = false;
         box.style.left = `${Math.max(5, Math.min(p.x + 18, renderer.width - 205))}px`;
         box.style.top = `${Math.max(70, Math.min(p.y + 18, renderer.height - 150))}px`;
@@ -486,7 +494,7 @@ function inspect(p) {
     const add = text => { const line = document.createElement('div'); line.textContent = text; box.append(line); };
     const people = world.people.filter(u => u.health > 0 && !u.voyage_id && Math.hypot(u.x - tile.x, u.y - tile.y) < 5).length;
     const animals = world.animals.filter(u => u.health > 0 && Math.hypot(u.x - tile.x, u.y - tile.y) < 5).length;
-    add(`${people} people · ${animals} animals nearby`);
+    add(`${count_label(people, 'person', 'people')} · ${count_label(animals, 'animal')} nearby`);
     const cemetery = world.cemeteries.find(c => Math.hypot(c.x - tile.x, c.y - tile.y) < 2.5);
     const remains = world.remains.find(r => Math.hypot(r.x - tile.x, r.y - tile.y) < 1.5);
     if (cemetery) {
@@ -542,7 +550,7 @@ function inspect_click(p) {
     inspected_unit = ship || (army ? { kind: 'army', id: army.home_id, kingdom_id: army.kingdom_id }
         : found ? { kind: found.kind, id: found.unit.id } : null);
     renderer.selected_unit_id = found?.unit.id || null;
-    audio.feedback('inspect', ship ? `${ship_summary(world, ship)?.title || 'Ship'}, selected` : army ? `Army, ${army.count} soldiers`
+    audio.feedback('inspect', ship ? `${ship_summary(world, ship)?.title || 'Ship'}, selected` : army ? `Army, ${count_label(army.count, 'soldier')}`
         : found ? `${found.unit.name || found.unit.species}, selected` : 'Inspecting land');
     followed_unit_id = null;
     const card = $('entity-card'); card.hidden = !inspected_unit;
@@ -599,7 +607,9 @@ function update_ship_card() {
         row.append(name, text); card.append(row); return row;
     };
     if (summary.health) line('Health', `${Math.ceil(summary.health.current)} / ${summary.health.max}`);
-    if (summary.cargo) line('Cargo', `${summary.cargo.amount.toLocaleString(undefined, { maximumFractionDigits: 1 })} ${summary.cargo.label}`);
+    if (summary.passengers) line('Soldiers aboard', `${summary.passengers.members.length} / ${summary.passengers.capacity}${summary.passengers.ashore ? ` · ${summary.passengers.ashore} ashore` : ''}`);
+    if (summary.transport) line('Provisions', `${Math.floor(summary.cargo.amount)} food · ${summary.cargo.water} water`);
+    else if (summary.cargo) line('Cargo', `${summary.cargo.amount.toLocaleString(undefined, { maximumFractionDigits: 1 })} ${summary.cargo.label}`);
     const location = point => `${point.label} · ${point.x.toFixed(1)}, ${point.y.toFixed(1)}`;
     if (summary.destination) line('Destination', location(summary.destination));
     if (summary.route) {
@@ -628,12 +638,23 @@ function update_ship_card() {
         if (followed_unit_id) { renderer.focus(point.x, point.y, 4); update_zoom(); }
         update_ship_card();
     };
-    actions.append(focus, follow); card.append(actions);
+    actions.append(focus, follow);
+    if (summary.transport?.can_recall) {
+        const recall = document.createElement('button'); recall.dataset.action = 'recall-transport';
+        recall.textContent = 'Recall'; recall.title = 'End this campaign and bring the soldiers home';
+        recall.onclick = () => {
+            if (ship_key(inspected_unit) !== key) return;
+            if (recall_transport(world, summary.transport.id)) toast('Recall ordered. The soldiers will return by ship.');
+            update_ship_card();
+        };
+        actions.append(recall);
+    }
+    card.append(actions);
     const detail = [line('Vessel', `${summary.category} · #${summary.vessel.id}`)];
     if (!summary.health) detail.push(line('Hull health', 'Not modeled'));
     if (!summary.cargo) detail.push(line('Cargo', 'Not modeled'));
     if (!summary.crew) detail.push(line('Crew', 'Not modeled'));
-    detail.push(line('Passengers', summary.selection.collection === 'voyages' ? 'Not modeled separately' : 'Not modeled'));
+    if (!summary.passengers) detail.push(line('Passengers', summary.selection.collection === 'voyages' ? 'Not modeled separately' : 'Not modeled'));
     if (!summary.destination) detail.push(line('Destination', 'No directed route'));
     if (summary.boarding_point) detail.push(line('Crew boarding point', location(summary.boarding_point)));
     detail.push(line('Position', `${summary.point.x.toFixed(1)}, ${summary.point.y.toFixed(1)}`));
@@ -659,11 +680,22 @@ function update_ship_card() {
         }
         detail.push(crew);
     }
+    if (summary.passengers?.members.length) {
+        const roster = document.createElement('div'); roster.className = 'ship-crew';
+        const label = document.createElement('strong'); label.textContent = 'Soldiers aboard'; roster.append(label);
+        for (const person of summary.passengers.members) {
+            const name = document.createElement('span'); name.className = 'ship-settler';
+            name.textContent = `${person.name} · #${person.id}`; roster.append(name);
+        }
+        detail.push(roster);
+    }
     if (summary.cargo?.sources) detail.push(line('Cargo sources', Object.entries(summary.cargo.sources)
         .map(([source, amount]) => `${source.replaceAll('_', ' ')} ${amount.toLocaleString(undefined, { maximumFractionDigits: 1 })}`).join(' · ')));
     const note = document.createElement('p'); note.className = 'army-explanation';
-    note.textContent = summary.selection.collection === 'machines'
-        ? 'Coastal boats fish and return food to a dock. Their health, assigned sailor and stored catch are simulated. They do not carry an army.'
+    note.textContent = summary.transport
+        ? 'Kingdoms at war use a crewed boat when no enemy town can be reached by land. Soldiers board from their own garrison, eat the provisions aboard and follow normal land orders after landing. Ships do not fight each other.'
+        : summary.selection.collection === 'machines'
+        ? 'Coastal boats fish and return food to a dock. Their health, assigned sailor and stored catch are simulated. In wartime a free boat may carry soldiers overseas.'
         : summary.selection.collection === 'voyages'
             ? 'This voyage carries the named settlers to establish an outpost. Launch supplies are spent on departure; no remaining cargo or ship health is simulated.'
             : 'This shipment moves the recorded cargo between kingdoms. Separate ship health, crew and passenger records are not simulated.';
@@ -707,7 +739,7 @@ function update_army_card() {
         row.append(key, val); card.append(row); return row;
     };
     const home_row = line('Home', home?.name || 'Former settlement');
-    line('Members', `${members.length} active soldiers`);
+    line('Members', count_label(members.length, 'active soldier'));
     line('Order', summary.order_label);
     line('Target', target?.name || (army.target_id ? 'Changed · awaiting new plan' : 'No enemy target'));
     if (summary.siege) {
@@ -857,7 +889,7 @@ function update_entity_card() {
         }
         card.append(history);
     }
-    line('Age', `${Math.floor(unit.age / world.year_length)} years`);
+    line('Age', count_label(Math.floor(unit.age / world.year_length), 'year'));
     line('Life stage', life_stage(unit, world.year_length));
     line('Level / XP', `${attributes.level} · ${Math.floor(unit.xp || 0)} / ${attributes.next_xp ?? 'Master'}`);
     line('Strength / Intelligence', `${attributes.strength} / ${attributes.intelligence}`);
@@ -948,7 +980,7 @@ function update_entity_card() {
     }
     if (unit.prisoner_of) {
         line('Held by', world.villages.find(v => v.id === unit.prisoner_of)?.name || 'Lost kingdom');
-        line('Sentence', `${Math.ceil((unit.sentence || 0) / world.year_length)} years remaining`);
+        line('Sentence', `${count_label(Math.ceil((unit.sentence || 0) / world.year_length), 'year')} remaining`);
     }
     const actions = document.createElement('div'); actions.className = 'entity-actions';
     const zoom = document.createElement('button'); zoom.dataset.action = 'zoom-creature'; zoom.textContent = 'Zoom close';
@@ -993,16 +1025,31 @@ function event_row(event) {
     }
     return row;
 }
+function update_history_kingdoms() {
+    const select = $('history-kingdom'), selected = select.value;
+    const kingdoms = [...world.villages].sort((a, b) => Number(b.alive) - Number(a.alive) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const options = [['', 'All kingdoms'], ...kingdoms.map(v => [v.name, v.alive ? v.name : `${v.name} · fallen`])];
+    select.replaceChildren(...options.map(([value, text]) => {
+        const option = document.createElement('option'); option.value = value; option.textContent = text; return option;
+    }));
+    select.value = options.some(([value]) => value === selected) ? selected : '';
+}
 function update_history() {
-    const events = world.events.filter(event => history_filter === 'all' || event.kind === history_filter);
-    $('history-count').textContent = `${events.length} events shown · keeps the latest 200 events · locations show the present-day world`;
+    const query = $('history-query').value, kingdom = $('history-kingdom').value;
+    const events = filter_events(world.events, { kind: history_filter, query, kingdom, names: world.villages.map(v => v.name) });
+    $('history-count').textContent = `${count_label(events.length, 'event')} shown · keeps the latest 200 events · locations show the present-day world`;
     $('history-list').replaceChildren(...events.map(event_row));
     if (!events.length) {
         const empty = document.createElement('p'); empty.className = 'history-empty';
-        empty.textContent = 'No events here yet. Let time run and watch a story begin.'; $('history-list').append(empty);
+        empty.textContent = query.trim() || kingdom || history_filter !== 'all'
+            ? 'No events match these filters. Try another word, kingdom or category.'
+            : 'No events here yet. Let time run and watch a story begin.';
+        $('history-list').append(empty);
     }
 }
-$('open-history').onclick = () => { update_history(); $('history-dialog').showModal(); };
+$('open-history').onclick = () => { update_history_kingdoms(); update_history(); $('history-dialog').showModal(); };
+$('history-query').oninput = $('history-kingdom').onchange = update_history;
+bind_trends_ui({ get_world: () => world });
 for (const button of document.querySelectorAll('[data-history]')) button.onclick = () => {
     history_filter = button.dataset.history;
     for (const other of document.querySelectorAll('[data-history]')) other.setAttribute('aria-pressed', String(other === button));
@@ -1034,7 +1081,7 @@ function update_diplomacy(preferred_source = null) {
         const heading = document.createElement('strong'); heading.textContent = source.name; heading.style.setProperty('--kingdom-color', source.color);
         heading.prepend(kingdom_flag(source));
         const ruler = document.createElement('span'); ruler.textContent = `King: ${world.people.find(p => p.id === source.king_id && p.health > 0)?.name || 'Awaiting an adult successor'}`;
-        const details = document.createElement('span'); details.textContent = `${population} people · ${soldiers} soldiers · ${colonies.length + 1} towns · founded year ${source.founded_year || 1}`;
+        const details = document.createElement('span'); details.textContent = `${count_label(population, 'person', 'people')} · ${count_label(soldiers, 'soldier')} · ${count_label(colonies.length + 1, 'town')} · founded year ${source.founded_year || 1}`;
         const technology = document.createElement('span');
         const level = technology_level(source);
         technology.className = 'technology-detail'; technology.style.setProperty('--technology-color', TECH_AGES[level].color);
@@ -1042,13 +1089,15 @@ function update_diplomacy(preferred_source = null) {
         const research = document.createElement('span'); research.textContent = research_status(source);
         const ore = source.ore || {};
         const resources = document.createElement('span'); resources.textContent = `${Math.floor(source.food)} food · ${Math.floor(source.wood)} wood · Cu ${ore.copper || 0} · Sn ${ore.tin || 0} · Fe ${ore.iron || 0} · coal ${ore.coal || 0} · dust ${Math.floor(ore.stardust || 0)}`;
-        const arsenal = document.createElement('span'); arsenal.textContent = `${source.weapons || 0} spare weapons · ${source.armor_stock || 0} spare armor · ${source.deaths || 0} deaths`;
-        const jobs = document.createElement('span'); jobs.textContent = `${residents.filter(p => p.role !== 'soldier' && p.job === 'farmer').length} farmers · ${residents.filter(p => p.role !== 'soldier' && p.job === 'lumberjack').length} woodcutters · ${residents.filter(p => p.role !== 'soldier' && p.job === 'miner').length} miners · ${residents.filter(p => p.role !== 'soldier' && p.job === 'smith').length} smiths · ${residents.filter(p => p.role !== 'soldier' && p.job === 'builder').length} builders`;
-        const logistics = document.createElement('span'); logistics.textContent = `${source.barracks ? 'Barracks active' : 'No barracks'} · ${world.trades.filter(t => t.from_id === source.id || t.to_id === source.id).length} trade routes underway`;
-        const relations = document.createElement('span'); relations.textContent = `${alliances} alliances · ${wars} wars`;
+        const arsenal = document.createElement('span'); arsenal.textContent = `${count_label(source.weapons || 0, 'spare weapon')} · ${source.armor_stock || 0} spare armor · ${count_label(source.deaths || 0, 'death')}`;
+        const jobs = document.createElement('span');
+        jobs.textContent = [['farmer', 'farmer'], ['lumberjack', 'woodcutter'], ['miner', 'miner'], ['smith', 'smith'], ['builder', 'builder']]
+            .map(([job, label]) => count_label(residents.filter(p => p.role !== 'soldier' && p.job === job).length, label)).join(' · ');
+        const logistics = document.createElement('span'); logistics.textContent = `${source.barracks ? 'Barracks active' : 'No barracks'} · ${count_label(world.trades.filter(t => t.from_id === source.id || t.to_id === source.id).length, 'trade route')} underway`;
+        const relations = document.createElement('span'); relations.textContent = `${count_label(alliances, 'alliance')} · ${count_label(wars, 'war')}`;
         const armies = world.armies.filter(army => army.kingdom_id === source.id);
         const military = document.createElement('span');
-        military.textContent = `${armies.length} garrisons · ${armies.filter(army => ['march', 'attack'].includes(army.state)).length} campaigning`;
+        military.textContent = `${count_label(armies.length, 'garrison')} · ${armies.filter(army => ['march', 'attack'].includes(army.state)).length} campaigning`;
         profile.append(heading, ruler, details, technology, research, resources, arsenal, jobs, logistics, military, relations);
         profile.append(kingdom_services_panel(world, source, method => {
             source.funeral_method = method; toast(`Funeral custom: ${method}. Applies when new rites begin.`);
@@ -1148,7 +1197,7 @@ function update_selected_kingdom() {
     const status = document.createElement('span'); status.className = 'kingdom-status';
     status.textContent = enemies.length ? `⚔ At war with ${enemies.map(v => v.name).join(', ')}` : '☼ At peace';
     const stats = document.createElement('div'); stats.className = 'kingdom-quick-stats';
-    stats.textContent = `${residents.length} people   ·   ${soldiers.length} soldiers   ·   ${towns.length + 1} towns`;
+    stats.textContent = `${count_label(residents.length, 'person', 'people')}   ·   ${count_label(soldiers.length, 'soldier')}   ·   ${count_label(towns.length + 1, 'town')}`;
     const age = document.createElement('div'); age.textContent = `${TECH_AGES[technology_level(kingdom)].name} · ${TECH_AGES[technology_level(kingdom)].weapon}`;
     const stores = document.createElement('div'); stores.textContent = `Supplies: ${Math.floor(kingdom.food)} food · ${Math.floor(kingdom.wood)} wood`;
     const ore = kingdom.ore || {};
@@ -1165,17 +1214,17 @@ function update_selected_kingdom() {
     const clinics = (kingdom.buildings || []).filter(b => MEDICAL_BUILDINGS.has(b.type));
     const doctor_count = residents.filter(p => p.medical_role === 'doctor' && p.health > 0).length;
     const medicine = clinics.reduce((total, site) => total + (site.stock || 0), 0);
-    care.textContent = clinics.length ? `Medical care: ${doctor_count} doctors · ${medicine.toFixed(1)} medicinal supplies · ${residents.filter(p => p.recovering).length} recovering · ${clinics.reduce((total, site) => total + (site.treatments || 0), 0)} treatments completed`
+    care.textContent = clinics.length ? `Medical care: ${count_label(doctor_count, 'doctor')} · ${medicine.toFixed(1)} medicinal supplies · ${residents.filter(p => p.recovering).length} recovering · ${count_label(clinics.reduce((total, site) => total + (site.treatments || 0), 0), 'treatment')} completed`
         : 'Medical care: no clinic yet · clinics need 8 residents, two homes and 12 timber (+10 reserve)';
     const building_counts = new Map();
     for (const b of kingdom.buildings || []) building_counts.set(b.type, (building_counts.get(b.type) || 0) + 1);
     const buildings = document.createElement('div'); buildings.textContent = `Buildings: ${[...building_counts].map(([type, count]) => `${BUILDINGS[type].label}${count > 1 ? ` ×${count}` : ''}`).join(', ') || 'homes and workshops'}`;
     const essentials = document.createElement('div'); essentials.className = 'basic-needs';
-    essentials.textContent = `Basic needs: ${residents.length} residents · ${[kingdom, ...towns].reduce((sum, site) => sum + site.houses.length * 5, 0)} shelter places · ${building_counts.get('farm') || 0}/${farm_target(residents.length)} farms · Food reserve ${Math.floor(kingdom.food)}/${food_reserve(residents.length)} · ${Math.floor((kingdom.buildings || []).filter(b => b.type === 'granary').reduce((sum, b) => sum + (b.stock || 0), 0))} grain stored`;
+    essentials.textContent = `Basic needs: ${count_label(residents.length, 'resident')} · ${[kingdom, ...towns].reduce((sum, site) => sum + site.houses.length * 5, 0)} shelter places · ${building_counts.get('farm') || 0}/${farm_target(residents.length)} farms · Food reserve ${Math.floor(kingdom.food)}/${food_reserve(residents.length)} · ${Math.floor((kingdom.buildings || []).filter(b => b.type === 'granary').reduce((sum, b) => sum + (b.stock || 0), 0))} grain stored`;
     buildings.append(essentials);
     const research = document.createElement('div'); research.textContent = research_status(kingdom);
     const fleet = world.vehicles.filter(vehicle => vehicle.kingdom_id === kingdom.id);
-    const transport = document.createElement('div'); transport.textContent = `Transport: ${fleet.length} vehicles · ${fleet.reduce((sum, vehicle) => sum + vehicle.deliveries, 0)} surplus deliveries`;
+    const transport = document.createElement('div'); transport.textContent = `Transport: ${count_label(fleet.length, 'vehicle')} · ${count_label(fleet.reduce((sum, vehicle) => sum + vehicle.deliveries, 0), 'surplus delivery', 'surplus deliveries')}`;
     const machines = world.machines.filter(machine => machine.kingdom_id === kingdom.id);
     const fleet_detail = document.createElement('div'); fleet_detail.textContent = `Fleet: ${machines.map(machine => `${MACHINES[machine.kind].label} (${machine.crew_aboard ? 'crewed' : machine.crew_id ? 'boarding' : 'awaiting crew'})`).join(', ') || 'no boats or aircraft yet'}`;
     const prisoners = world.people.filter(person => person.prisoner_of === kingdom.id);
@@ -1209,9 +1258,9 @@ function update_world_guidance(stats = world.stats()) {
     } else if (paused) {
         title = 'Ready when you are'; detail = `${stats.villages} ${stats.villages === 1 ? 'kingdom is' : 'kingdoms are'} waiting for time to resume.`;
     } else if (wars) {
-        icon = '⚔'; kicker = `${wars} ACTIVE ${wars === 1 ? 'WAR' : 'WARS'}`; title = 'Conflict is reshaping the world'; detail = `${stats.soldiers} soldiers are serving across ${stats.villages} kingdoms.`;
+        icon = '⚔'; kicker = `${wars} ACTIVE ${wars === 1 ? 'WAR' : 'WARS'}`; title = 'Conflict is reshaping the world'; detail = `${count_label(stats.soldiers, 'soldier')} ${stats.soldiers === 1 ? 'is' : 'are'} serving across ${count_label(stats.villages, 'kingdom')}.`;
     } else {
-        icon = '✦'; title = 'The world is evolving'; detail = `${stats.population} people in ${stats.villages} ${stats.villages === 1 ? 'kingdom' : 'kingdoms'} · ${stats.inhabited_towns}/${stats.towns} towns inhabited · ${stats.wildlife} wildlife.`;
+        icon = '✦'; title = 'The world is evolving'; detail = `${count_label(stats.population, 'person', 'people')} in ${count_label(stats.villages, 'kingdom')} · ${stats.inhabited_towns}/${stats.towns} towns inhabited · ${stats.wildlife} wildlife.`;
     }
     $('world-state-icon').textContent = icon;
     $('world-state-kicker').textContent = kicker;
@@ -1222,7 +1271,7 @@ function update_ui() {
     character_editor.refresh();
     $('layer-legend').hidden = renderer.layer === 'political';
     $('layer-legend').textContent = layer_summary(world, renderer.layer);
-    $('weather-summary').textContent = world.weather.length ? `${world.weather.length} natural event${world.weather.length === 1 ? '' : 's'}` : '☁ Nature';
+    $('weather-summary').textContent = `☁ ${world.weather.length ? count_label(world.weather.length, 'event') : 'Nature'}`;
     $('weather-summary').title = world.weather.length ? world.weather.map(e => `${WEATHER[e.kind].label}: ${Math.ceil(WEATHER[e.kind].duration - e.age)}s remaining`).join(' · ') : 'Rain, storms and coastal disasters';
     update_entity_card();
     const minutes = Math.floor(world.lighting.phase * 1440) % 1440;
@@ -1276,7 +1325,7 @@ function update_ui() {
         const dot = kingdom_flag(v);
         const name = document.createElement('span'); name.className = 'civ-name'; name.textContent = v.name;
         const towns = world.colonies.filter(c => c.kingdom_id === v.id).length + 1;
-        const small = document.createElement('small'); small.textContent = `${towns} ${towns === 1 ? 'town' : 'towns'} · ${TECH_AGES[technology_level(v)].name}${warring.has(v.id) ? ' · ⚔ at war' : ''}`; name.append(small);
+        const small = document.createElement('small'); small.textContent = `${count_label(towns, 'town')} · ${TECH_AGES[technology_level(v)].name}${warring.has(v.id) ? ' · ⚔ at war' : ''}`; name.append(small);
         const count = document.createElement('span'); count.className = 'civ-pop'; count.textContent = `${pop} ♟`;
         button.append(dot, name, count); button.onclick = () => {
             focused_village_id = v.id; followed_unit_id = null; renderer.focus(v.x, v.y); update_zoom(); update_ui();
@@ -1337,7 +1386,7 @@ function show_start_ready() {
     set_pause(true);
     $('start-home').hidden = true; $('start-ready').hidden = false;
     $('start-message').textContent = `${world.name} is ready. Paint the map while paused, or start time when you choose.`;
-    $('start-detail').textContent = `${world.stats().land}% land · ${world.stats().villages} kingdoms · ${world.scenario === 'hundred' ? '100-kingdom challenge' : 'living sandbox'}`;
+    $('start-detail').textContent = `${world.stats().land}% land · ${count_label(world.stats().villages, 'kingdom')} · ${world.scenario === 'hundred' ? '100-kingdom challenge' : 'living sandbox'}`;
     $('start-screen').hidden = false;
 }
 function close_start() { $('start-screen').hidden = true; set_pause(false); }
@@ -1356,10 +1405,13 @@ $('menu').onclick = show_start_home;
 $('world-info').onclick = () => {
     document.body.classList.remove('kingdom-inspecting');
     const open = !document.body.classList.contains('info-open');
-    if (open) { inspected_unit = null; renderer.selected_unit_id = null; $('entity-card').hidden = true; }
+    if (open) {
+        inspected_unit = null; renderer.selected_unit_id = null; $('entity-card').hidden = true;
+        if (single_drawer.matches) select_tool('inspect');
+    }
     document.body.classList.toggle('info-open', open); $('world-info').classList.toggle('active', open);
 };
-$('close-world-info').onclick = () => { document.body.classList.remove('info-open'); $('world-info').classList.remove('active'); };
+$('close-world-info').onclick = close_world_info;
 $('menu-create').onclick = $('menu-edit').onclick = $('new-world').onclick = open_world_setup;
 $('menu-resume').onclick = close_start;
 $('menu-start').onclick = close_start;

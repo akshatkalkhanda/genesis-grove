@@ -22,15 +22,19 @@ export const army_identity = (kingdom_id, home_id) => `${kingdom_id}:${home_id}`
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const owner = site => site.kingdom_id || site.id;
 
+// Soldiers on a transport order leave the home garrison until they are back.
+export const expedition_ids = world => new Set(world.transports.flatMap(transport => transport.troop_ids));
+
 export function army_groups(world) {
     const crews = new Set(world.machines.map(machine => machine.crew_id));
+    const overseas = expedition_ids(world);
     const homes = new Map([...world.villages.filter(site => site.alive), ...world.colonies]
         .map(site => [site.id, site]));
     const groups = new Map();
     for (const person of world.people) {
         const home_id = person.home_id || person.village_id, home = homes.get(home_id);
         if (person.role !== 'soldier' || person.health <= 0 || person.voyage_id
-            || person.prisoner_of || person.recovering || crews.has(person.id)
+            || person.prisoner_of || person.recovering || crews.has(person.id) || overseas.has(person.id)
             || !home || owner(home) !== person.village_id
             || !world.villages.some(site => site.id === person.village_id && site.alive)) continue;
         const id = army_identity(person.village_id, home_id);
@@ -93,12 +97,18 @@ export function prune_army_orders(world) {
             state: 'defend', reason: 'target_changed', issued_tick: world.tick } : order);
 }
 
-function strength(world, people) {
+export function army_strength(world, people) {
     return people.reduce((sum, person) => {
         const stats = creature_stats(person, world.year_length);
         return sum + stats.strength * Math.max(0, person.health) / stats.max_health
             * (1 + (person.weapon_level || 0) * 0.28) * (1 + (person.armor_level || 0) * 0.1);
     }, 0);
+}
+
+export function defending_strength(world, site) {
+    return army_strength(world, world.people.filter(person => person.health > 0
+        && person.role === 'soldier' && !person.prisoner_of && !person.voyage_id
+        && person.village_id === owner(site) && distance(person, site) <= 12));
 }
 
 // Reject separated members immediately. Individual movement still checks each bounded route.
@@ -139,10 +149,7 @@ export function plan_armies(world, war_targets) {
             if (old?.target_id && !target) next = hold('target_changed');
             else if (target && !campaign_route(world, members, target)) next = hold('route_blocked');
             else {
-                const power = strength(world, members);
-                const defend_power = site => strength(world, world.people.filter(person => person.health > 0
-                    && person.role === 'soldier' && !person.prisoner_of && !person.voyage_id
-                    && person.village_id === owner(site) && distance(person, site) <= 12));
+                const power = army_strength(world, members);
                 // Examine at most eight nearest sites. Hold a chosen target until an actual invalidation.
                 const candidates = target ? [target] : sites.filter(site => enemies.has(owner(site)))
                     .sort((a, b) => distance(anchor, a) - distance(anchor, b) || a.id - b.id).slice(0, 8);
@@ -150,7 +157,7 @@ export function plan_armies(world, war_targets) {
                 target = candidates.find(site => {
                     if (!campaign_route(world, members, site)) return false;
                     reachable = true;
-                    return power >= defend_power(site) * (old?.target_id === site.id ? 0.8 : 1.1);
+                    return power >= defending_strength(world, site) * (old?.target_id === site.id ? 0.8 : 1.1);
                 });
                 if (!target) next = hold(reachable ? 'stronger_enemy' : 'unreachable');
                 else if ((old?.state === 'assemble' && !at_home)

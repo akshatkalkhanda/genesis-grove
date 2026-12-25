@@ -1,6 +1,7 @@
 import { creature_stats } from './creatures.js';
 
-import { refresh_armies, ARMY_REASONS, army_route_issue } from './army_orders.js';
+import { refresh_armies, ARMY_REASONS, army_route_issue, expedition_ids } from './army_orders.js';
+import { TRANSPORT_BLOCKS } from './transports.js';
 import { siege_summary } from './sieges.js';
 
 // Rebuild markers from saved orders only, including while paused.
@@ -10,10 +11,11 @@ export function rebuild_armies(world) {
 
 // Match the planner's current eligible membership.
 export function army_members(world, army) {
+    const overseas = expedition_ids(world);
     return world.people.filter(person => person.role === 'soldier' && person.health > 0
         && person.village_id === army.kingdom_id
         && (person.home_id || person.village_id) === army.home_id
-        && !person.voyage_id && !person.prisoner_of && !person.recovering
+        && !person.voyage_id && !person.prisoner_of && !person.recovering && !overseas.has(person.id)
         && !world.machines.some(machine => machine.crew_id === person.id));
 }
 
@@ -121,7 +123,10 @@ export function army_summary(world, selection) {
         siege: target ? siege_summary(world, target) : null,
         order_label: `${army.state[0].toUpperCase()}${army.state.slice(1)}${pending ? ' · awaiting review' : ''}`,
         order_reason: pending ? 'The former target is no longer an enemy town. The saved order will be reviewed when time runs.'
-            : army.reason === 'home_blocked' ? route_reason : ARMY_REASONS[army.reason],
+            : army.reason === 'home_blocked' ? route_reason
+                : army.reason === 'unreachable' && world._transport_blocks?.has(army.id)
+                    ? `${ARMY_REASONS.unreachable} ${TRANSPORT_BLOCKS[world._transport_blocks.get(army.id)]}`
+                    : ARMY_REASONS[army.reason],
         blocked_members, blocked_count,
         activity: tally(person => person.task || 'Awaiting activity'),
         weapons: tally(person => person.weapon_level || 0),
