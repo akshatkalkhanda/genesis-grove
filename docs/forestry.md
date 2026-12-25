@@ -22,9 +22,9 @@ controls advance them through the ordinary simulation clock.
 
 With audio enabled, nearby visible cuts play a short wooden chop and depleted
 trees play a longer creak/thud. Sounds use the existing effects volume, stereo
-positioning and voice limits. Throttling prevents large towns or fast simulation
+positioning and concurrency limits. Throttling prevents large towns or fast simulation
 from becoming a wall of noise. Muted, paused, background and offscreen activity
-does not replay later. Routine forestry does not add spoken announcements.
+does not replay later.
 
 Run `npm test`, `npm run lint`, and `npm run smoke:forestry` for the regression
 coverage. To inspect manually, follow an adult woodcutter at a forest away from

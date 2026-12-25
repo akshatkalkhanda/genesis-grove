@@ -122,7 +122,7 @@ test('tree chop and fall produce distinct local sounds once, with no paused or o
     const context = { state: 'running', currentTime: 0, destination: {}, createGain: node, createOscillator: node,
         async resume() {} };
     const audio = new GameAudio({ context: () => context, storage: { getItem: () => null, setItem() {} },
-        speech: { getVoices: () => [], cancel() {} }, render: (_ctx, _dest, kind, pan) => {
+        render: (_ctx, _dest, kind, pan) => {
             rendered.push({ kind, pan }); return 0.1;
         } });
     audio.settings.enabled = true;

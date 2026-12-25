@@ -12,7 +12,7 @@ app.whenReady().then(async () => {
     await fs.mkdir(artifacts, { recursive: true });
     const win = new BrowserWindow({ width: 1366, height: 768, show: false,
         webPreferences: { sandbox: true, contextIsolation: true, backgroundThrottling: false } });
-    win.showInactive();
+    win.webContents.setAudioMuted(true); win.showInactive();
     const errors = [], checks = [];
     win.webContents.on('console-message', details => {
         if (details.level === 'error') errors.push(details.message);
@@ -77,27 +77,14 @@ app.whenReady().then(async () => {
         await click('#audio-enabled');
         await wait_for('genesis.audio().enabled && genesis.audio().effects>0','enabled audio cue');
         await delay(500);
-        const local_voices=await js('genesis.audio().local_voices');
-        if(local_voices){
-            await wait_for('genesis.audio().started>0','real local speech start');
-            await wait_for('genesis.audio().finished>0 || genesis.audio().speech_error','local speech completion');
-            assert.equal(await js('genesis.audio().speech_error'),'');
-            checks.push('Installed local voice emits native speech start and successful completion');
-        } else {
-            assert.ok(await js('document.querySelector("#audio-status").textContent.includes("No installed voice")'));
-            checks.push('Unavailable local speech is clearly shown; sound effects remain enabled');
-        }
         await screenshot('audio-settings-1366');
-        for(const kind of ['effects','ambience','voice']){
+        for(const kind of ['effects','ambience']){
             await js(`(()=>{const e=document.querySelector('#audio-${kind}-volume');e.value='35';e.dispatchEvent(new Event('input'))})()`);
             assert.equal(await js(`JSON.parse(localStorage.getItem('genesis-grove-audio-v1')).${kind}`),.35);
         }
-        await click('#audio-narration');
-        assert.equal(await js('genesis.audio().speaking || genesis.audio().pending'),false);
-        assert.equal(await js('JSON.parse(localStorage.getItem("genesis-grove-audio-v1")).narration'),false);
         await click('#audio-preview');await delay(100);
         assert.ok(await js('genesis.audio().effects>1'));
-        checks.push('Independent volume controls persist; narration mute cancels speech while preview effects work');
+        checks.push('Independent volume controls persist and the preview plays');
         for(const width of [1024,1366]){
             win.setSize(width,768);await delay(200);
             assert.ok(await js('(()=>{const r=document.querySelector("#audio-dialog").getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&document.documentElement.scrollWidth<=innerWidth})()'));
@@ -118,8 +105,8 @@ app.whenReady().then(async () => {
         assert.equal(await js('JSON.stringify(genesis.snapshot())'),before,'audio settings and camera sounds cannot mutate the world');
         checks.push('Settings fit both desktop sizes; live UI/camera cues work, master mute stops cues, paused save unchanged');
         assert.deepEqual(errors,[]);
-        await fs.writeFile(path.join(artifacts,'results.json'),JSON.stringify({checks,errors,rendered,local_voices},null,2));
-        console.log(JSON.stringify({passed:checks.length,checks,errors,local_voices},null,2));
+        await fs.writeFile(path.join(artifacts,'results.json'),JSON.stringify({checks,errors,rendered},null,2));
+        console.log(JSON.stringify({passed:checks.length,checks,errors},null,2));
         win.destroy();app.quit();
     }catch(error){await screenshot('failure');console.error(error);console.error({checks,errors});win.destroy();app.exit(1);}
 });
