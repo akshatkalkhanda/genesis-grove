@@ -42,9 +42,11 @@ app.whenReady().then(async () => {
         await wait_for(`!document.querySelector('#load-dialog').open && genesis.snapshot().name===${JSON.stringify(record.world_name)}`, `loading ${record.name}`);
     };
     const click = async selector => {
-        const rect = await js(`(()=>{const element=document.querySelector(${JSON.stringify(selector)});element.scrollIntoView({block:'center',inline:'nearest'});const r=element.getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})()`);
+        const rect = await js(`(()=>{const element=document.querySelector(${JSON.stringify(selector)});window.__smokeClick=false;window.addEventListener('pointerup',()=>{window.__smokeClick=true},{capture:true,once:true});element.scrollIntoView({block:'center',inline:'nearest'});const r=element.getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})()`);
         win.webContents.sendInputEvent({ type: 'mouseDown', x: Math.round(rect.x), y: Math.round(rect.y), button: 'left', clickCount: 1 });
         win.webContents.sendInputEvent({ type: 'mouseUp', x: Math.round(rect.x), y: Math.round(rect.y), button: 'left', clickCount: 1 });
+        // A busy machine can deliver input late; a stale toggle would invalidate later checks.
+        await wait_for('window.__smokeClick !== false', `click on ${selector}`);
         await delay(80);
     };
     const await_paused_fixture = async (save, label) => {
@@ -597,7 +599,7 @@ app.whenReady().then(async () => {
         await fs.writeFile(path.join(artifact_dir, 'medical-care.png'), (await win.webContents.capturePage()).toPNG());
         await click('#entity-card button');
         await js(`document.body.classList.add('info-open');document.querySelector('#civilizations button').click()`);
-        assert.ok(await js('document.querySelector(".medical-summary").textContent.includes("1 doctors")'));
+        assert.ok(await js('document.querySelector(".medical-summary").textContent.includes("1 doctor ")'));
         checks.push('Injured citizens expose their damage cause and treatment while kingdom profiles show medical staffing and supplies');
         const { advance_buildings } = await import_src('settlements.js');
         const { advance_roads, advance_transport } = await import_src('infrastructure.js');
@@ -725,7 +727,7 @@ app.whenReady().then(async () => {
         checks.push('100-kingdom challenge creates founders and survival display');
         await click('#diplomacy');
         assert.equal(await js('document.getElementById("law-expansion").checked'), true);
-        assert.ok(await js('document.getElementById("kingdom-profile").textContent.includes("towns")'));
+        assert.ok(await js('document.getElementById("kingdom-profile").textContent.match(/\\d+ towns? /)!==null'));
         checks.push('Challenge exposes expansion law and kingdom profile');
         await click('#law-rebellions');
         assert.equal(await js('genesis.snapshot().laws.rebellions'), true);

@@ -1,4 +1,5 @@
 import { kingdom_wellbeing } from './kingdom_wellbeing.js';
+import { count_label } from './labels.js';
 
 export function kingdom_services_panel(world, kingdom, on_policy, on_focus) {
     const m = kingdom_wellbeing(world, kingdom.id);
@@ -9,7 +10,7 @@ export function kingdom_services_panel(world, kingdom, on_policy, on_focus) {
         : `Estimated happiness ${m.happiness}% · ${m.happy_percent}% satisfied`;
     panel.append(headline);
     const housing = document.createElement('span');
-    housing.textContent = `Housing shortfall: ${m.homeless} people (${m.homeless_percent ?? 0}%) · ${m.beds} beds`;
+    housing.textContent = `Housing shortfall: ${count_label(m.homeless, 'person', 'people')} (${m.homeless_percent ?? 0}%) · ${count_label(m.beds, 'bed')}`;
     panel.append(housing);
     const detail = document.createElement('details'), summary = document.createElement('summary');
     summary.textContent = 'Living conditions & public services'; detail.append(summary);
@@ -18,16 +19,16 @@ export function kingdom_services_panel(world, kingdom, on_policy, on_focus) {
         const name = document.createElement('b'); name.textContent = label;
         const text = document.createElement('span'); text.textContent = value; line.append(name, text); detail.append(line);
     };
-    row('Food', `${Math.floor(m.food)} shared food · ${m.hungry} hungry residents`);
+    row('Food', `${Math.floor(m.food)} shared food · ${count_label(m.hungry, 'hungry resident')}`);
     row('Housing', `${m.housed}/${m.population} have housing capacity; five beds per house`);
-    row('Water', `${m.wells} wells · ${m.drinking_water.stored.toFixed(1)} well rations · ${m.drinking_water.ponds} reachable freshwater ponds (${m.drinking_water.pond_stock.toFixed(1)} rations) · ${m.water_carried} carried · ${m.thirsty} thirsty / ${m.dehydrated} severely dehydrated. ${m.drinking_water.served}/${m.population} residents have a reachable well/pond from home; ${m.drinking_water.unserved} underserved. Access does not guarantee stock.`);
+    row('Water', `${count_label(m.wells, 'well')} · ${m.drinking_water.stored.toFixed(1)} well rations · ${count_label(m.drinking_water.ponds, 'reachable freshwater pond')} (${m.drinking_water.pond_stock.toFixed(1)} rations) · ${m.water_carried} carried · ${m.thirsty} thirsty / ${m.dehydrated} severely dehydrated. ${m.drinking_water.served}/${m.population} residents have a reachable well/pond from home; ${m.drinking_water.unserved} underserved. Access does not guarantee stock.`);
     row('Clothing', 'Clothing production and individual clothing needs are not modeled yet.');
     row('Clean air', 'Air quality and pollution exposure are not modeled yet.');
-    row('Education', `${m.schools} schools · ${m.attending}/${m.school_age} school-age children attending now`);
-    row('Healthcare', `${m.clinics} clinics · ${m.hospitals} hospitals · ${m.medical_staff} medical staff · ${m.sick} infected / ${m.injured} injured`);
-    row('Safety', `${m.garrisons} military garrisons · ${m.police} civilian police officers · ${m.justice.coverage}% of residents live in homes within reachable station service range.`);
-    row('Civilian jail', `${m.justice.stations} constabularies · ${m.justice.jailed}/${m.justice.capacity} holding places occupied · ${m.justice.pending} witnessed cases awaiting completion.`);
-    row('Detention', `${m.prisons} prisons · ${m.prisoners}/${m.prison_capacity} war-detention places occupied`);
+    row('Education', `${count_label(m.schools, 'school')} · ${m.attending}/${m.school_age} school-age children attending now`);
+    row('Healthcare', `${count_label(m.clinics, 'clinic')} · ${count_label(m.hospitals, 'hospital')} · ${m.medical_staff} medical staff · ${m.sick} infected / ${m.injured} injured`);
+    row('Safety', `${count_label(m.garrisons, 'military garrison')} · ${count_label(m.police, 'civilian police officer')} · ${m.justice.coverage}% of residents live in homes within reachable station service range.`);
+    row('Civilian jail', `${count_label(m.justice.stations, 'constabulary', 'constabularies')} · ${m.justice.jailed}/${m.justice.capacity} holding places occupied · ${count_label(m.justice.pending, 'witnessed case')} awaiting completion.`);
+    row('Detention', `${count_label(m.prisons, 'prison')} · ${m.prisoners}/${m.prison_capacity} war-detention places occupied`);
     row('Justice', 'Police respond to witnessed theft with nonlethal escort and short summary sentences. Advocates, trials and civilian courts remain planned. War detention is separate.');
     row('Taxes', 'No tax rate or tax collection is modeled. Town resources currently use shared stores.');
     const explanation = document.createElement('p'); explanation.className = 'service-explanation';
