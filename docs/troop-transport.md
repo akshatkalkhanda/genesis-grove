@@ -35,7 +35,9 @@ food, a blocked coast, five minutes ashore, or **Recall** in the ship inspector.
 
 - **Coast blocked:** a burning coast is given 10 seconds, then up to three other landing sites are tried.
 - **Crew lost:** a passenger takes the helm and stops counting as a passenger.
-- **Vessel lost:** soldiers aboard row home slowly in a lifeboat. Those ashore wait for another boat.
+- **Vessel lost:** soldiers aboard row home slowly in a lifeboat. Those ashore wait for another
+  boat. If none comes within 60 seconds they build a raft on a reachable coast, take food from
+  shared stores and row home at lifeboat speed. A raft holds eight and needs a friendly harbor on the same water.
 - **Home town captured:** the order moves to the kingdom's capital, or to the new owner after a surrender.
 - **No friendly harbor:** once rations or the vessel are gone, survivors land on the nearest coast and wait.
 

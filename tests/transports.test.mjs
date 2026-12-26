@@ -197,6 +197,39 @@ test('soldiers stranded ashore wait for, then board, a replacement vessel', () =
     assert.ok(troops.every(person => at_home(world, person)));
 });
 
+test('soldiers stranded without any replacement vessel build a raft and row home', () => {
+    const { world, home, enemy, troops, vessel } = fixture();
+    at_stage(world, 'attack');
+    vessel.health = 0; step(world); step(world);
+    world.set_relation(home.id, enemy.id, 'peace');
+    const reasons = new Set();
+    run_until(world, () => { if (transport(world)) reasons.add(transport(world).reason); return !world.transports.length; },
+        300, 'raft home');
+    assert.ok(reasons.has('awaiting_vessel') && reasons.has('building_raft'));
+    assert.equal(world.machines.length, 0, 'no vessel appears from nowhere');
+    assert.ok(troops.every(person => at_home(world, person) && person.health > 0));
+});
+
+test('a half-loaded raft saves and resumes identically, and a boat still comes first', () => {
+    const { world, home, enemy, vessel } = fixture();
+    at_stage(world, 'attack');
+    vessel.health = 0; step(world); step(world);
+    world.set_relation(home.id, enemy.id, 'peace');
+    run_until(world, () => transport(world).reason === 'building_raft', 120, 'raft');
+    const rescued = World.deserialize(world.serialize());
+    const sailor = rescued.people.find(person => person.role === 'civilian' && person.village_id === home.id && person.id !== home.king_id);
+    sailor.x = 47.5; sailor.y = 50.5;
+    rescued.machines.push({ ...vessel, id: rescued.next_id++, health: 180, x: 47.5, y: 50.5, crew_id: sailor.id, crew_aboard: true });
+    if (!transport(rescued).aboard_ids.length) {
+        run_until(rescued, () => transport(rescued).boat_id || transport(rescued).aboard_ids.length, 60, 'boat or raft');
+    }
+    run_until(rescued, () => !rescued.transports.length, 300, 'rescue');
+    run_until(world, () => transport(world).aboard_ids.length >= 2 && transport(world).reason === 'building_raft', 90, 'boarding');
+    const resumed = World.deserialize(world.serialize());
+    for (let i = 0; i < 400; i++) { step(world); step(resumed); }
+    assert.deepEqual(resumed.serialize(), world.serialize());
+});
+
 test('a passenger takes the helm when the crew dies at sea', () => {
     const { world, sailor, vessel, troops } = fixture();
     at_stage(world, 'sail');
