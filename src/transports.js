@@ -12,7 +12,7 @@ import { water_component, water_path, water_waypoint } from './water_navigation.
 export const TRANSPORT = Object.freeze({ capacity: 8, minimum: 2, maximum: 40, speed: 3,
     adrift_speed: 0.8, plan_ticks: 40, retry_ticks: 20, targets: 8, boarding_reach: 2.5,
     unload_seconds: 0.5, assemble_seconds: 120, embark_seconds: 30, landing_wait: 10,
-    landing_attempts: 3, campaign_seconds: 300, pickup_seconds: 90, coast_radius: 24,
+    landing_attempts: 3, campaign_seconds: 300, pickup_seconds: 90, raft_wait: 60, coast_radius: 24,
     dock_radius: 4, water_per_head: 3, food_per_second: 0.4, timber: 2 });
 export const TRANSPORT_STAGES = Object.freeze({ assemble: 'Assembling', embark: 'Embarking troops',
     sail: 'Sailing to the enemy coast', land: 'Landing troops', attack: 'Supporting the landed force',
@@ -35,6 +35,7 @@ export const TRANSPORT_REASONS = Object.freeze({
     campaign_over: 'The campaign lasted too long; bringing the soldiers home.',
     vessel_lost: 'The vessel was lost; survivors aboard row slowly for home.',
     awaiting_vessel: 'Soldiers ashore are waiting for another crewed vessel.',
+    building_raft: 'No vessel came; soldiers ashore are building a raft to row home.',
     no_harbor: 'No friendly harbor can be reached by water; waiting for a route.'
 });
 export const TRANSPORT_BLOCKS = Object.freeze({
@@ -364,6 +365,47 @@ function friendly_port(world, transport, water) {
     return world.tick % TRANSPORT.retry_ticks ? null : boarding_site(world, kingdom, home, water);
 }
 
+// A crossing may be far longer by raft, so top up from the stores soldiers already eat from.
+function provision_raft(world, transport) {
+    const kingdom = world.villages.find(site => site.id === transport.kingdom_id);
+    const aboard = world.people.filter(person => transport.aboard_ids.includes(person.id));
+    const stores = transport.provisions;
+    const tiles = water_path(world, transport, water_of(transport.port)).length;
+    const per_head = (tiles / TRANSPORT.adrift_speed + 20) * TRANSPORT.food_per_second;
+    stores.water = Math.max(stores.water, aboard.length * TRANSPORT.water_per_head);
+    const rations = stores.food < per_head * aboard.length ? pack_rations(kingdom, aboard, per_head) : null;
+    if (!rations) return;
+    reconcile_food(stores);
+    for (const [source, amount] of Object.entries(rations.food_stores)) {
+        stores.food_stores[source] = (stores.food_stores[source] || 0) + amount;
+    }
+    stores.food = Object.values(stores.food_stores).reduce((sum, amount) => sum + amount, 0);
+}
+// Stranded soldiers launch from the water where their vessel was lost, toward a known harbor.
+function plan_raft(world, transport, person) {
+    const water = water_component(world, transport.x, transport.y);
+    const port = water && friendly_port(world, transport, water);
+    const coast = port && coast_site(world, person, TRANSPORT.coast_radius, water, mass_at(world, person));
+    if (!coast || !army_reachable(world, person, coast)) return;
+    Object.assign(transport, { port, coast, x: coast.water_x, y: coast.water_y, timer: 0, reason: 'building_raft' });
+}
+function load_raft(world, transport, ashore) {
+    const { coast } = transport, wait = () => Object.assign(transport, { reason: 'awaiting_vessel', timer: 0 });
+    const water = water_component(world, transport.x, transport.y);
+    if (!water || !coast || !site_open(world, coast, water, mass_at(world, coast))) {
+        if (transport.aboard_ids.length) transport.reason = 'vessel_lost'; else wait();
+        return;
+    }
+    const near = !burning(world, coast) && transport.aboard_ids.length < TRANSPORT.capacity
+        && ashore.find(person => distance(person, coast) <= TRANSPORT.boarding_reach);
+    if (near) board(world, transport, near);
+    const coming = ashore.some(person => !person.voyage_id && army_reachable(world, person, coast));
+    if (transport.aboard_ids.length && (!coming || transport.timer > TRANSPORT.pickup_seconds)) {
+        if (transport.port) provision_raft(world, transport);
+        transport.reason = 'vessel_lost'; transport.timer = 0;
+    } else if (!transport.aboard_ids.length && transport.timer > TRANSPORT.pickup_seconds) wait();
+}
+
 function come_home(world, transport, dt) {
     const home = sites(world).find(site => site.id === transport.home_id);
     const home_mass = mass_at(world, home);
@@ -377,8 +419,13 @@ function come_home(world, transport, dt) {
     const retry = world.tick % TRANSPORT.retry_ticks === 0;
     if (!transport.boat_id && !transport.aboard_ids.length) {
         if (!ashore.length) return !finish(world, transport);
-        transport.reason = 'awaiting_vessel'; transport.homeward = false;
-        if (!retry) return true;
+        transport.homeward = false;
+        if (!['awaiting_vessel', 'building_raft'].includes(transport.reason)) {
+            transport.reason = 'awaiting_vessel'; transport.timer = 0;
+        }
+        const building = transport.reason === 'building_raft';
+        if (building) load_raft(world, transport, ashore);
+        if (!retry || transport.aboard_ids.length) return true;
         const first = ashore[transport.attempts % ashore.length];
         transport.attempts = (transport.attempts + 1) % TRANSPORT.capacity;
         for (const boat of free_boats(world, transport.kingdom_id)) {
@@ -386,11 +433,13 @@ function come_home(world, transport, dt) {
             const port = friendly_port(world, transport, water);
             const coast = port && coast_site(world, first, TRANSPORT.coast_radius, water, mass_at(world, first));
             if (!coast || !army_reachable(world, first, coast)) continue;
-            Object.assign(transport, { boat_id: boat.id, x: boat.x, y: boat.y, port, coast, timer: 0 });
-            break;
+            Object.assign(transport, { boat_id: boat.id, x: boat.x, y: boat.y, port, coast, timer: 0, reason: 'awaiting_vessel' });
+            return true;
         }
+        if (!building && transport.timer > TRANSPORT.raft_wait) plan_raft(world, transport, first);
         return true;
     }
+    if (!transport.boat_id && transport.reason === 'building_raft') { load_raft(world, transport, ashore); return true; }
     const water = water_component(world, transport.x, transport.y);
     const port = friendly_port(world, transport, water);
     if (port) transport.port = port;
@@ -489,7 +538,8 @@ export function transport_intent(world, person) {
     if (!transport || person.voyage_id || ['sail', 'attack'].includes(transport.stage)) return null;
     if (transport.stage === 'land') return { action: 'Forming up ashore', reason: TRANSPORT_REASONS.landing, target: null, holding: true };
     const gathering = ['assemble', 'embark'].includes(transport.stage);
-    const site = gathering ? transport.port : transport.boat_id ? transport.coast : null;
+    const site = gathering ? transport.port
+        : transport.boat_id || transport.reason === 'building_raft' ? transport.coast : null;
     const reachable = site && army_reachable(world, person, site);
     return { action: gathering ? 'Embarking' : 'Returning to ship', reason: TRANSPORT_REASONS[transport.reason],
         target: reachable ? { x: site.x, y: site.y, route: true, army: true } : null,
