@@ -212,7 +212,7 @@ test('malformed, duplicate, inconsistent and unbounded imported orders are rejec
     ];
     for (const mutate of mutations) {
         const corrupt = structuredClone(good); mutate(corrupt);
-        assert.throws(() => World.deserialize(corrupt), /valid Genesis/);
+        assert.throws(() => World.deserialize(corrupt), /valid Yugantar/);
     }
     assert.deepEqual(world.serialize(), good);
     assert.deepEqual(World.deserialize(good).army_orders, world.army_orders);

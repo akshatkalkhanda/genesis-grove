@@ -11,7 +11,7 @@ import { recall_transport } from './transports.js';
 import { create_save_ui } from './save_ui.js';
 import { WEATHER } from './weather.js';
 import { World, WIDTH, HEIGHT, T, TERRAIN_NAMES, TECH_AGES, RESEARCH_COSTS, RESEARCH_BUILDINGS, RACES, ANIMALS, technology_level } from './simulation.js';
-import { Renderer } from './renderer.js';
+import { CELL, Renderer } from './renderer.js';
 import { MIN_ZOOM, MAX_ZOOM } from './camera.js';
 import { TouchCamera } from './touch_camera.js';
 import { GameAudio, tool_sound } from './game_audio.js';
@@ -159,17 +159,17 @@ const character_editor = bind_character_ui({
     get_world: () => world, get_selection: () => inspected_unit,
     on_change: () => update_ui(), notify: toast
 });
-// Keep the map clear until the player explicitly chooses a creator tool.
+// The tool tray stays open along the bottom; nothing is armed until the player picks a tool.
 $('sandbox-dock').append(document.querySelector('.tabs'));
 document.querySelector('.tool-panel').append(document.querySelector('.tool-description'), document.querySelector('.brush-section'));
 $('toggle-controls').hidden = true;
-$('map-view-controls').append(document.querySelector('.zoom-controls'), $('lighting'));
+$('map-view-controls').append(document.querySelector('.zoom-controls'));
 $('weather-summary').onclick = () => document.querySelector('[data-category="nature"]').click();
 $('observe').onclick = () => {
     inspected_unit = null; followed_unit_id = null; focused_village_id = null;
     renderer.selected_unit_id = null; renderer.selected_kingdom_id = null;
     $('entity-card').hidden = true;
-    document.body.classList.remove('info-open', 'kingdom-inspecting');
+    document.body.classList.remove('kingdom-inspecting'); close_world_info();
     select_tool('inspect');
 };
 function inspector_details(container, children, title, key) {
@@ -186,7 +186,6 @@ function select_tool(id) {
     if (id === 'inspect') document.body.classList.add('controls-collapsed');
     document.body.classList.toggle('inspecting', id === 'inspect');
     if (id !== 'inspect') { inspected_unit = null; followed_unit_id = null; renderer.selected_unit_id = null; $('entity-card').hidden = true; }
-    $('inspect').classList.toggle('active', id === 'inspect');
     $('world-tooltip').hidden = true;
     if (id === 'inspect') {
         $('selected-icon').textContent = '⌕'; $('selected-name').textContent = 'Inspect world';
@@ -218,6 +217,7 @@ const single_drawer = matchMedia('(max-width: 1199px)');
 function close_world_info() { document.body.classList.remove('info-open'); $('world-info').classList.remove('active'); }
 function show_tools() {
     $('catalog-summary').textContent = CATALOG_INFO[category];
+    $('tools').dataset.kind = category; $('tools').scrollLeft = 0;
     $('tools').replaceChildren();
     for (const [id, name, glyph, color, description] of TOOLS[category]) {
         const button = document.createElement('button'); button.className = 'tool'; button.dataset.tool = id;
@@ -261,10 +261,28 @@ $('toggle-controls').onclick = () => {
     button.title = collapsed ? 'Show creator controls' : 'Collapse creator controls';
     button.textContent = collapsed ? '›' : '‹';
 };
-$('brush').oninput = () => { brush = Number($('brush').value); renderer.brush = tool === 'lightning' ? 2 : brush; $('brush-value').textContent = `${brush} ${brush === 1 ? 'tile' : 'tiles'}`; };
+const BRUSH_SIZES = [1, 2, 4, 8, 12];
+$('brush-sizes').append(...BRUSH_SIZES.map(size => {
+    const button = document.createElement('button'), dot = document.createElement('i');
+    button.dataset.brush = size; button.append(dot);
+    button.title = `${size} ${size === 1 ? 'tile' : 'tiles'} · [ and ] fine-tune`;
+    button.setAttribute('aria-label', `Brush size ${size}`);
+    button.onclick = () => { $('brush').value = size; $('brush').oninput(); };
+    return button;
+}));
+$('brush').oninput = () => {
+    brush = Number($('brush').value); renderer.brush = tool === 'lightning' ? 2 : brush;
+    $('brush-value').textContent = `${brush} ${brush === 1 ? 'tile' : 'tiles'}`;
+    for (const button of $('brush-sizes').children) button.setAttribute('aria-pressed', String(Number(button.dataset.brush) === brush));
+};
+$('brush').oninput();
+function show_pause_label() {
+    const label = document.createElement('span'); label.className = 'pause-label'; label.textContent = paused ? ' Resume' : ' Pause';
+    $('pause').replaceChildren(paused ? '▶' : 'Ⅱ', label);
+}
 function set_pause(value) {
     if (world_started && paused !== value) audio.play(value ? 'pause' : 'resume');
-    paused = value; $('pause').textContent = paused ? '▶ Resume' : 'Ⅱ Pause'; $('pause').setAttribute('aria-label', paused ? 'Resume time' : 'Pause time'); $('paused-banner').hidden = !paused;
+    paused = value; show_pause_label(); $('pause').setAttribute('aria-label', paused ? 'Resume time' : 'Pause time'); $('paused-banner').hidden = !paused;
     update_world_guidance();
 }
 $('pause').onclick = () => set_pause(!paused);
@@ -298,13 +316,16 @@ $('zoom-reset').onclick = $('fit').onclick = () => {
     end_pointer(); followed_unit_id = null; renderer.fit(); update_zoom();
     audio.play('zoom');
 };
-$('borders').onclick = () => { renderer.borders = !renderer.borders; $('borders').classList.toggle('active', renderer.borders); };
-$('inspect').onclick = () => $('observe').click();
+function show_borders_state() {
+    $('borders').classList.toggle('active', renderer.borders);
+    $('borders').setAttribute('aria-pressed', String(renderer.borders));
+}
+$('borders').onclick = () => { renderer.borders = !renderer.borders; show_borders_state(); };
 for (const option of document.querySelectorAll('[name="map-layer"]')) option.onchange = () => {
     renderer.layer = option.value; renderer.borders = option.value !== 'terrain' && option.value !== 'resources';
-    $('borders').classList.toggle('active', renderer.borders);
+    show_borders_state();
     $('map-layers').open = false;
-    $('map-layers').querySelector('summary').textContent = MAP_LAYERS[option.value];
+    $('map-layers').querySelector('.nav-label').textContent = MAP_LAYERS[option.value];
     $('map-layers').querySelector('summary').focus();
     update_ui();
 };
@@ -451,6 +472,16 @@ canvas.onwheel = event => {
     const delta = Math.max(-120, Math.min(120, event.deltaY * unit));
     manual_zoom(Math.exp(-delta * 0.001), p.x, p.y);
 };
+function update_minimap_view() {
+    // Outline the visible part of the world; hide the outline when all of it fits.
+    const size = CELL * renderer.scale, { x, y } = renderer.origin;
+    const left = Math.max(0, -x / size / WIDTH), top = Math.max(0, -y / size / HEIGHT);
+    const right = Math.min(1, (renderer.width - x) / size / WIDTH), bottom = Math.min(1, (renderer.height - y) / size / HEIGHT);
+    const box = $('minimap-view'), percent = value => `${(value * 100).toFixed(2)}%`;
+    box.hidden = right <= left || bottom <= top || (right - left > 0.99 && bottom - top > 0.99);
+    if (box.hidden) return;
+    Object.assign(box.style, { left: percent(left), top: percent(top), width: percent(right - left), height: percent(bottom - top) });
+}
 $('minimap').onclick = event => {
     followed_unit_id = null;
     const rect = $('minimap').getBoundingClientRect();
@@ -1262,7 +1293,7 @@ function update_ui() {
     character_editor.refresh();
     $('layer-legend').hidden = renderer.layer === 'political';
     $('layer-legend').textContent = layer_summary(world, renderer.layer);
-    $('weather-summary').textContent = `☁ ${world.weather.length ? count_label(world.weather.length, 'event') : 'Nature'}`;
+    $('weather-summary').textContent = world.weather.length ? `⛈ ${count_label(world.weather.length, 'event')}` : '☁ Calm';
     $('weather-summary').title = world.weather.length ? world.weather.map(e => `${WEATHER[e.kind].label}: ${Math.ceil(WEATHER[e.kind].duration - e.age)}s remaining`).join(' · ') : 'Rain, storms and coastal disasters';
     update_entity_card();
     const minutes = Math.floor(world.lighting.phase * 1440) % 1440;
@@ -1272,6 +1303,8 @@ function update_ui() {
     for (const id of ['population', 'soldiers', 'wildlife', 'villages', 'towns', 'trees']) $(id).textContent = stats[id].toLocaleString();
     $('population').title = `Simulation population limit: ${stats.population_limit.toLocaleString()}; growth also requires families, food and housing.`;
     $('towns').title = `${stats.inhabited_towns} inhabited; ${stats.towns - stats.inhabited_towns} currently empty.`;
+    $('world-counts').textContent = `♟ ${stats.population.toLocaleString()}  ⚑ ${stats.villages}`;
+    $('world-counts').title = `${stats.population.toLocaleString()} people in ${count_label(stats.villages, 'kingdom')}`;
     $('civ-count').textContent = stats.villages; $('land-percent').textContent = `${stats.land}% land`;
     $('survival').hidden = world.scenario !== 'hundred';
     const founders = world.villages.slice(0, 100).filter(v => v.alive).length;
@@ -1286,7 +1319,7 @@ function update_ui() {
         return sum + level + fraction;
     }, 0) / living_kingdoms.length : 0;
     const age_level = Math.floor(average_technology);
-    $('time-summary').textContent = `Year ${world.year} · ${TECH_AGES[age_level].name}`;
+    $('time-summary').textContent = `Year ${world.year} · ${TECH_AGES[age_level].name}`; $('time-summary').title = world.name;
     const age = TECH_AGES[age_level], next_age = TECH_AGES[age_level + 1];
     const progress = next_age ? average_technology - age_level : 1;
     $('age-label').textContent = age.name.toUpperCase();
@@ -1507,6 +1540,7 @@ function frame(now) {
         ? { home_id: inspected_unit.id, kingdom_id: inspected_unit.kingdom_id } : null;
     renderer.selected_ship = inspected_unit?.kind === 'ship' ? inspected_unit : null;
     renderer.render(world, now);
+    update_minimap_view();
     audio.observe_resources(world.effects, { origin: renderer.origin, scale: renderer.scale,
         width: renderer.width, height: renderer.height,
         active: !paused && !document.hidden && !dialog_open && $('start-screen').hidden });

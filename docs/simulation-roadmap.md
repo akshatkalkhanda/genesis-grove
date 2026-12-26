@@ -2,7 +2,7 @@
 
 ## Repository audit
 
-Genesis Grove uses plain ES modules, Canvas2D and Electron. `World` in
+Yugantar uses plain ES modules, Canvas2D and Electron. `World` in
 `src/simulation.js` owns seeded randomness and fixed-step simulation updates.
 `src/app.js` accumulates real frame time multiplied by the chosen speed, advances
 0.125-second steps, and stops advancing when paused or in a modal. Renderer and

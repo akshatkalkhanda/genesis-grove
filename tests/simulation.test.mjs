@@ -305,7 +305,7 @@ test('corrupt and untrusted saves are rejected before replacing a world', () => 
         d => { d.villages[0].houses = [{ x: NaN, y: 0 }]; }, d => { d.name = 'x'.repeat(1000); },
         d => { d.animals[0].species = 'dragon'; }, d => { d.rng = 0; }
     ];
-    for (const mutate of mutations) { const d = structuredClone(original); mutate(d); assert.throws(() => World.deserialize(d), /valid Genesis/); }
+    for (const mutate of mutations) { const d = structuredClone(original); mutate(d); assert.throws(() => World.deserialize(d), /valid Yugantar/); }
     assert.throws(() => World.deserialize(null));
     assert.throws(() => World.deserialize({}));
 });
@@ -391,7 +391,7 @@ test('kingdom relations control fighting and survive old and new saves', () => {
     const legacy = structuredClone(w.serialize()); delete legacy.relations;
     assert.equal(World.deserialize(legacy).relation_status(first.id, second.id), 'peace');
     const corrupt = structuredClone(w.serialize()); corrupt.relations[0].b = 99999;
-    assert.throws(() => World.deserialize(corrupt), /valid Genesis/);
+    assert.throws(() => World.deserialize(corrupt), /valid Yugantar/);
 });
 test('hundred-kingdom challenge starts 100 founders and records survival milestones', () => {
     const w = new World({ seed: 'challenge', scenario: 'hundred', preset: 'empty', inhabited: false });
@@ -414,7 +414,7 @@ test('world laws are validated and old saves inherit safe defaults', () => {
     delete old.scenario; delete old.year_length; delete old.laws; delete old.milestone;
     assert.deepEqual(World.deserialize(old).laws, { natural_events: false, rebellions: false, diplomacy: false, expansion: false });
     const bad = w.serialize(); bad.laws.rebellions = 'yes';
-    assert.throws(() => World.deserialize(bad), /valid Genesis/);
+    assert.throws(() => World.deserialize(bad), /valid Yugantar/);
 });
 test('enabled rebellions split a mature populous kingdom and start a war', () => {
     const w = blank();
@@ -445,7 +445,7 @@ test('settlers cross water by ship and establish another town for their kingdom'
     w.advance_voyages(w.voyages[0].duration / 2);
     assert.deepEqual(World.deserialize(JSON.parse(JSON.stringify(w.serialize()))).serialize(), w.serialize());
     const broken = structuredClone(w.serialize()); broken.voyages[0].crew_ids[0] = 99999;
-    assert.throws(() => World.deserialize(broken), /valid Genesis/);
+    assert.throws(() => World.deserialize(broken), /valid Yugantar/);
     w.advance_voyages(w.voyages[0].duration);
     assert.equal(w.voyages.length, 0);
     assert.equal(w.colonies.length, 1);

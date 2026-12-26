@@ -217,7 +217,7 @@ test('a completed social encounter steals only once and saved traits/counters su
     assert.deepEqual(World.deserialize(legacy).people[0].trait_ids, []);
     for (const value of [['strong', 'weak'], ['not_real'], null, ['fast', 'fast']]) {
         const invalid = world.serialize(); invalid.people[0].trait_ids = value;
-        assert.throws(() => World.deserialize(invalid), /valid Genesis/);
+        assert.throws(() => World.deserialize(invalid), /valid Yugantar/);
     }
     for (const value of [-1, Infinity, 1e6 + 1, 0.5]) {
         assert.equal(valid_character_traits({ trait_ids: [], trait_thefts: value }), false);

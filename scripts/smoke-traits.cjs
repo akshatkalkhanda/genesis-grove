@@ -81,7 +81,7 @@ app.whenReady().then(async () => {
         world.add_animal(90, 48, 'wolf');
         const animal = world.animals[0];
         const packaged_index = path.join(__dirname, '..', 'dist', 'mac-arm64',
-            'Genesis Grove.app', 'Contents', 'Resources', 'app.asar', 'index.html');
+            'Yugantar.app', 'Contents', 'Resources', 'app.asar', 'index.html');
         await win.loadFile(process.env.GENESIS_SMOKE_INDEX || (process.argv.includes('--packaged')
             ? packaged_index : path.join(__dirname, '..', 'index.html')));
         await win.webContents.insertCSS('* {transition:none!important;animation:none!important;scroll-behavior:auto!important}');

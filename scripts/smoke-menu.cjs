@@ -52,7 +52,7 @@ app.whenReady().then(async () => {
     };
     try {
         const packaged_index = path.join(__dirname, '..', 'dist', 'mac-arm64',
-            'Genesis Grove.app', 'Contents', 'Resources', 'app.asar', 'index.html');
+            'Yugantar.app', 'Contents', 'Resources', 'app.asar', 'index.html');
         const index = process.env.GENESIS_SMOKE_INDEX || (process.argv.includes('--packaged')
             ? packaged_index : path.join(__dirname, '..', 'index.html'));
         await win.loadFile(index);

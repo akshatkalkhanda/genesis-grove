@@ -21,7 +21,7 @@ import { draw_medical_building, draw_medical_person } from './medical_art.js';
 import { CIVIC_TYPES } from './civic.js';
 import { draw_civic_building } from './civic_art.js';
 export const PALETTE = ['#174655', '#28717a', '#c0b981', '#83a85d', '#547b46', '#8d9068', '#8d9b8d', '#bf6336', '#696a56', '#429b67', '#c5aa59', '#bedee2', '#b75e55', '#8965a7', '#63b5bd', '#aa85c7', '#d9a75b'];
-const CELL = 6;
+export const CELL = 6;
 function tile_hash(x, y) { return ((Math.imul(x + 1, 374761393) ^ Math.imul(y + 1, 668265263)) >>> 0) / 4294967295; }
 export class Renderer extends Camera {
     constructor(canvas, minimap) {
@@ -497,7 +497,7 @@ export class Renderer extends Camera {
                 c.strokeStyle = `${kingdom.color}77`; c.lineWidth = 1.5; c.setLineDash([4, 4]);
                 c.beginPath(); c.moveTo(x, y); c.lineTo(o.x + target.x * CELL * s, o.y + target.y * CELL * s); c.stroke(); c.setLineDash([]);
             }
-            c.fillStyle = '#11221ce8'; c.fillRect(x - 12, y - 27, 27, 18);
+            c.fillStyle = '#141826e8'; c.fillRect(x - 12, y - 27, 27, 18);
             if (this.selected_army?.home_id === army.home_id && this.selected_army?.kingdom_id === army.kingdom_id) {
                 c.strokeStyle = '#f2e4a3'; c.lineWidth = 2;
                 c.strokeRect(x - 14, y - 29, 31, 22);
@@ -514,7 +514,7 @@ export class Renderer extends Camera {
                 width: this.width, height: this.height }, label_boxes);
             if (!box) continue;
             const { x, y, width, height } = box;
-            c.fillStyle = '#172820f2'; c.beginPath(); c.roundRect(x, y, width, height, 4); c.fill();
+            c.fillStyle = '#171b29f2'; c.beginPath(); c.roundRect(x, y, width, height, 4); c.fill();
             c.strokeStyle = marker.selected ? '#f2e4a3' : '#a59463'; c.lineWidth = marker.selected ? 2 : 1;
             c.stroke();
             c.fillStyle = '#eee4bd'; c.font = '600 10px -apple-system, Segoe UI, sans-serif'; c.textAlign = 'left';
@@ -532,7 +532,7 @@ export class Renderer extends Camera {
         })) {
             counts.settlements++;
             const { x, y, width, height, site, capital, owner } = label;
-            c.fillStyle = '#152d24e8'; c.beginPath(); c.roundRect(x, y, width, height, 5); c.fill();
+            c.fillStyle = '#141826e8'; c.beginPath(); c.roundRect(x, y, width, height, 5); c.fill();
             if (capital) draw_flag(c, x + 6, y + 7, kingdoms.get(owner), 14, 9);
             c.font = `${capital ? '600 11px' : '500 10px'} -apple-system, Segoe UI, sans-serif`;
             c.fillStyle = kingdoms.get(owner)?.color || '#e8e3c9'; c.textAlign = 'left';

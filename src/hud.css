@@ -1,0 +1,194 @@
+/* In-game screen: one status strip on top, the map, and an always-open tool tray below. */
+:root {
+    --topbar-height: 46px;
+    --tabs-height: 42px;
+    --tray-height: 72px;
+    --dock-height: calc(var(--tabs-height) + var(--tray-height));
+    --glass: #11141ff2;
+    --chip: #1d2233;
+    --edge: #343b54;
+    --gold: #f3c257;
+    --corner-width: 192px;
+}
+.topbar {
+    position: fixed; inset: 0 0 auto; z-index: 30; height: var(--topbar-height); padding: 0 8px; gap: 10px;
+    border: 0; border-bottom: 1px solid var(--edge); border-radius: 0; background: var(--glass); box-shadow: none; backdrop-filter: none;
+}
+.topbar .brand { min-width: 0; gap: 8px; flex-shrink: 0; }
+.topbar .brand img { width: 28px; height: 28px; filter: none; }
+.topbar .brand span { display: inline; font: 600 17px/1 Georgia, serif; letter-spacing: 0; color: #fbe9c0; }
+.topbar button, #map-layers summary { min-height: 32px; height: 32px; border-radius: 6px; background: var(--chip); border-color: var(--edge); font-size: 13px; }
+.topbar button, #map-layers summary { border: 1px solid var(--edge); color: #e4e7f3; cursor: pointer; }
+#map-layers summary { list-style: none; }
+.topbar button:hover, #map-layers summary:hover { background: #2c3450; border-color: #69749c; }
+.time-controls { gap: 3px; flex-shrink: 0; }
+.time-controls button { min-width: 34px; padding: 4px 7px; }
+.time-controls [data-speed].active { background: #3a5fa8; border-color: #86abf0; color: #fff; }
+.time-controls #pause { min-width: 86px; padding: 4px 8px; font-size: 13px; background: var(--gold); border-color: var(--gold); color: #1c1a12; }
+.time-controls #pause:hover { background: #ffd77d; border-color: #ffd77d; }
+.status-chips { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.status-chips > * { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.status-chips > span { padding: 7px 10px; border-radius: 6px; background: var(--chip); font-size: 13px; line-height: 18px; color: #e4e7f3; overflow: hidden; text-overflow: ellipsis; }
+#time-summary { min-width: 0; margin: 0; color: var(--gold); }
+.status-chips button { padding: 4px 9px; }
+.status-chips .lighting-clock { position: static; color: inherit; }
+.topbar nav { display: flex; align-items: center; gap: 3px; margin-left: auto; flex-shrink: 0; }
+.topbar nav button, #map-layers summary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 34px; padding: 0 7px; }
+.topbar nav button { font-size: 13px; }
+.topbar nav .button-icon { font-size: 16px; line-height: 1; }
+.topbar nav .nav-label { display: none; }
+.topbar nav .nav-divider { display: block; width: 1px; height: 20px; margin: 0 3px; background: var(--edge); }
+.topbar nav button.active, #map-layers[open] summary { background: #35405f; border-color: var(--gold); }
+#map-layers { position: relative; }
+.layer-options { z-index: 40; top: 38px; right: 0; border-color: var(--edge); background: #171b29; }
+.layer-options #borders { width: 100%; margin-top: 6px; }
+.layer-options #borders[aria-pressed=true]::before { content: '✓'; }
+@media (min-width: 1480px) {
+    .topbar nav .nav-label:not(.nav-label-compact) { display: inline; }
+    .topbar nav button, #map-layers summary { padding: 0 9px; }
+}
+
+#viewport, body.controls-collapsed #viewport, body.info-open #viewport {
+    position: fixed; inset: var(--topbar-height) 0 var(--dock-height); width: auto; height: auto; min-width: 0; border: 0; border-radius: 0;
+}
+.map-corner { position: absolute; z-index: 6; top: 8px; right: 8px; width: var(--corner-width); display: grid; gap: 5px; pointer-events: none; }
+.map-corner > * { pointer-events: auto; }
+.minimap-frame { position: relative; overflow: hidden; border: 2px solid var(--edge); border-radius: 8px; background: #11141f; }
+#minimap { display: block; width: 100%; height: auto; max-height: none; margin: 0; aspect-ratio: 3 / 2; border: 0; border-radius: 0; }
+#minimap-view { position: absolute; border: 1.5px solid #fff; border-radius: 2px; pointer-events: none; }
+#map-view-controls { position: static; display: block; }
+#map-view-controls .zoom-controls { display: grid; grid-template-columns: 32px minmax(0, 1fr) 50px 32px; align-items: center; width: 100%; padding: 2px; border: 1px solid var(--edge); border-radius: 8px; background: var(--glass); box-shadow: none; }
+#map-view-controls .zoom-controls button { min-width: 0; height: 32px; min-height: 32px; padding: 0; font-size: 13px; }
+#map-view-controls #zoom-slider { width: 100%; min-width: 0; margin: 0; }
+#save-status { position: static; justify-self: end; max-width: 100%; padding: 3px 8px; border-radius: 6px; background: #11141fd9; font-size: 11px; line-height: 1.4; text-align: right; color: #ccd2e6; pointer-events: none; }
+.paused-banner, body.controls-collapsed .paused-banner { top: 10px; left: 50%; transform: translateX(-50%); padding: 6px 14px; border: 1px solid var(--gold); border-radius: 8px; background: var(--glass); color: var(--gold); font-size: 12px; letter-spacing: 1px; white-space: nowrap; }
+#layer-legend { top: 46px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(460px, calc(100vw - 2 * var(--corner-width) - 48px)); border-color: var(--edge); background: var(--glass); color: #dde1ef; }
+#toast { bottom: 56px; }
+
+/* Details open on the left, so the minimap and zoom on the right stay usable. */
+.info-panel, body.info-open .info-panel { top: calc(var(--topbar-height) + 8px); left: 8px; right: auto; bottom: calc(var(--dock-height) + 8px); width: 320px; border: 1px solid var(--edge); border-radius: 10px; background: #151927fa; box-shadow: 0 8px 30px #0008; }
+.info-panel .drawer-heading { background: #151927; }
+.drawer-heading h2 { margin: 3px 0 0; font-size: 16px; overflow-wrap: anywhere; }
+.entity-card { top: 8px !important; bottom: auto; left: 8px !important; right: auto; width: 320px; max-height: calc(100% - 16px); border: 1px solid var(--edge); border-radius: 10px; background: #151927fa; }
+.entity-card > .entity-heading { background: #151927; box-shadow: 0 4px 5px #151927; }
+.stat-icon.trees { background: #223b2a; color: #8bb978; }
+.entity-health span { background: linear-gradient(90deg, #85bc6c, #b8dc83); }
+
+/* Category tabs, then the tools of the chosen category in one scrolling row. */
+footer { position: fixed; z-index: 28; inset: auto 0 var(--tray-height); height: var(--tabs-height); padding: 0 8px; display: flex; align-items: center; gap: 8px; border: 0; border-top: 1px solid var(--edge); background: var(--glass); box-shadow: none; }
+#sandbox-dock { display: flex; flex: 1; justify-content: flex-start; gap: 4px; min-width: 0; }
+#sandbox-dock .tabs { display: flex; gap: 4px; height: auto; margin: 0; padding: 0; border: 0; background: none; }
+#sandbox-dock > button, #sandbox-dock .tabs button, body:not(.catalog-open) #sandbox-dock .tabs button {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 32px; height: 32px; padding: 0 12px;
+    border: 1px solid var(--edge); border-radius: 6px; background: var(--chip); color: #ccd2e6; box-shadow: none; font-size: 13px; white-space: nowrap;
+}
+#sandbox-dock .tabs button span, #sandbox-dock .button-icon { font-size: 15px; line-height: 1; }
+#sandbox-dock .tabs button:hover, #sandbox-dock > button:hover { background: #2c3450; }
+body #sandbox-dock .tabs button[aria-selected=true], body:not(.catalog-open) #sandbox-dock .tabs button[aria-selected=true] { background: #3a5fa8; border-color: #86abf0; color: #fff; }
+#observe[aria-pressed=true] { background: var(--gold); border-color: var(--gold); color: #1c1a12; }
+.tool-panel, body.controls-collapsed .tool-panel, body.catalog-open .tool-panel {
+    display: block; position: fixed; z-index: 27; inset: auto 0 0; width: auto; height: var(--tray-height); max-height: none; margin: 0; padding: 4px 8px 8px;
+    transform: none; border: 0; border-radius: 0; background: var(--glass); box-shadow: none; overflow: visible;
+}
+.tool-panel .catalog-summary { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.tool-panel .tools { display: flex; gap: 5px; width: auto; height: 100%; max-height: none; margin: 0; padding: 0; overflow: auto hidden; scrollbar-width: none; }
+.tool-panel .tool { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: auto; min-width: 66px; height: 100%; min-height: 0; padding: 2px 9px; border: 1px solid var(--edge); border-radius: 8px; background: var(--chip); color: #dde1ef; box-shadow: none; font-size: 12px; font-weight: 500; line-height: 1.2; }
+.tool-panel .tool:hover { transform: none; background: #2c3450; border-color: #69749c; }
+.tool-panel .tool.active { background: #263d35; border-color: #6fd694; box-shadow: inset 0 0 0 1px #6fd694; color: #fff; }
+.tool-panel .tool .glyph { display: grid; place-items: center; height: 28px; font-size: 24px; color: var(--tool-color); }
+.tool-panel .tool.active .glyph { color: var(--tool-color); }
+.tool-panel .tools[data-kind=terrain] .glyph { width: 32px; height: 26px; border-radius: 6px; background: var(--tool-color); color: #10131fb0; font-size: 17px; box-shadow: inset 0 -4px #00000026; }
+.tool-panel .catalog-portrait { width: 40px; height: 30px; }
+.tool-panel .tool-description, .tool-panel .brush-section { position: absolute; top: auto; bottom: calc(100% + var(--tabs-height) + 8px); z-index: 2; margin: 0; border: 1px solid var(--edge); border-radius: 10px; background: var(--glass); box-shadow: 0 4px 16px #0006; }
+.tool-panel .tool-description { left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(620px, calc(100% - 560px)); padding: 8px 14px; pointer-events: none; }
+body:not(.catalog-open) .tool-panel .tool-description { display: none; }
+.tool-description .active-tool-heading { flex-shrink: 0; gap: 8px; }
+.tool-panel .active-tool-heading > span { width: auto; height: auto; background: none; color: var(--gold); font-size: 18px; }
+.tool-panel .tool-description p { display: block; margin: 0; font-size: 12px; line-height: 1.4; color: #ccd2e6; }
+.tool-panel .brush-section { right: 8px; left: auto; display: flex; align-items: center; gap: 10px; width: auto; padding: 5px 6px 5px 12px; }
+.tool-panel .brush-section[hidden] { display: none; }
+.brush-section .row { gap: 6px; font-size: 12px; white-space: nowrap; }
+.brush-section .row label { font-size: 0; }
+.brush-section .row label::before { content: 'Brush'; font-size: 12px; }
+.brush-section .row span { min-width: 44px; font-size: 12px; font-variant-numeric: tabular-nums; color: #ccd2e6; }
+.brush-sizes { display: flex; gap: 3px; }
+.brush-sizes button { display: grid; place-items: center; width: 34px; min-height: 32px; padding: 0; background: var(--chip); border-color: var(--edge); }
+.brush-sizes button[aria-pressed=true] { background: #3a5fa8; border-color: #86abf0; }
+.brush-sizes i { display: block; border-radius: 50%; background: #eef0f8; width: 4px; height: 4px; }
+.brush-sizes button:nth-child(2) i { width: 6px; height: 6px; }
+.brush-sizes button:nth-child(3) i { width: 9px; height: 9px; }
+.brush-sizes button:nth-child(4) i { width: 13px; height: 13px; }
+.brush-sizes button:nth-child(5) i { width: 18px; height: 18px; }
+
+/* Main menu */
+.start-screen { background: linear-gradient(#151a38e6, #43295ad9 48%, #b45a4acc 82%, #eba354cc); }
+.start-card { border-color: #59618a; background: #151927f7; }
+.start-card .menu-mark h2 { color: #fbe9c0; }
+
+body.presentation #viewport { inset: 0; }
+body.presentation .topbar { display: flex !important; inset: auto auto 12px 12px; width: auto; height: auto; padding: 5px; border: 1px solid var(--edge); border-radius: 8px; }
+body.presentation .topbar > :not(.time-controls), body.presentation .time-controls > :not(#pause), body.presentation .map-corner { display: none; }
+body.presentation footer { inset: auto auto 12px 124px; width: auto; height: auto; padding: 5px; border: 1px solid var(--edge); border-radius: 8px; }
+body.presentation #exit-presentation { min-height: 32px; height: 32px; padding: 0 10px; }
+
+@media (max-width: 1300px) { #world-counts { display: none; } }
+@media (min-width: 921px) and (max-width: 1180px) { .topbar nav #new-world { display: none; } }
+@media (max-width: 1180px) {
+    .topbar .brand span { display: none; }
+    .tool-panel .tool-description { left: 8px; transform: none; max-width: calc(100% - 360px); }
+}
+@media (max-width: 1060px) { #weather-summary { display: none; } }
+/* Narrow windows and phones: time on the first line, menu icons on the second. */
+@media (max-width: 920px) {
+    :root { --topbar-height: 88px; }
+    .topbar { flex-wrap: wrap; align-content: center; gap: 5px 8px; }
+    .topbar nav { flex: 1 0 100%; order: 3; margin: 0; }
+    .topbar nav > * { flex: 1 1 0; }
+    .topbar nav .nav-divider { display: none; }
+    .topbar nav button, #map-layers summary { width: 100%; height: 36px; min-height: 36px; }
+    .status-chips { flex: 1; justify-content: flex-end; }
+}
+@media (min-width: 641px) and (max-width: 920px) { #weather-summary { display: inline-block; } }
+@media (max-width: 640px) {
+    :root { --topbar-height: 94px; --tabs-height: 52px; --tray-height: 74px; --corner-width: 120px; }
+    .topbar { padding: 0 6px; }
+    .topbar .brand, #lighting, #weather-summary { display: none; }
+    .topbar nav { gap: 3px; }
+    .topbar nav button, #map-layers summary { min-width: 0; height: 40px; min-height: 40px; padding: 0; }
+    .topbar nav .button-icon { font-size: 17px; }
+    .layer-options { right: auto; left: -60px; }
+    .time-controls button { min-width: 36px; height: 40px; min-height: 40px; padding: 0 4px; font-size: 12px; }
+    .time-controls #pause { min-width: 42px; padding: 0; font-size: 15px; }
+    .pause-label { display: none; }
+    .status-chips > span { padding: 5px 8px; font-size: 11px; line-height: 15px; white-space: normal; }
+    footer { padding: 0 6px; }
+    #sandbox-dock, #sandbox-dock .tabs { flex: 1; display: flex; gap: 3px; }
+    #sandbox-dock .tabs { flex: 6; }
+    #sandbox-dock > button, #sandbox-dock .tabs button, body:not(.catalog-open) #sandbox-dock .tabs button { flex: 1 1 0; flex-direction: column; gap: 3px; height: 44px; min-height: 44px; padding: 0; font-size: 10px; }
+    .tool-panel, body.controls-collapsed .tool-panel, body.catalog-open .tool-panel { padding: 4px 6px 8px; }
+    #map-view-controls .zoom-controls { grid-template-columns: 38px minmax(0, 1fr) 38px; }
+    #map-view-controls .zoom-controls button { height: 38px; min-height: 38px; }
+    #map-view-controls #zoom-slider { display: none; }
+    .paused-banner, body.controls-collapsed .paused-banner { left: 8px; top: 8px; transform: none; max-width: calc(100% - var(--corner-width) - 24px); font-size: 11px; letter-spacing: 0; }
+    #layer-legend { left: 8px; top: 42px; transform: none; width: auto; max-width: calc(100% - var(--corner-width) - 24px); font-size: 12px; }
+    .tool-panel .tool-description { left: 6px; right: 6px; bottom: calc(100% + var(--tabs-height) + 62px); width: auto; max-width: none; padding: 7px 10px; }
+    .tool-description p { font-size: 12px; }
+    .tool-panel .brush-section { right: 6px; }
+    .brush-sizes button { width: 40px; min-height: 36px; }
+    .info-panel, body.info-open .info-panel { left: 6px; right: 6px; width: auto; }
+    .entity-card { top: auto !important; bottom: 6px; left: 6px !important; right: 6px; width: auto; max-width: none; max-height: 58%; }
+}
+/* Phones held sideways have width to spare but almost no height. */
+@media (max-height: 500px) and (min-width: 641px) {
+    :root { --topbar-height: 42px; --tabs-height: 36px; --tray-height: 54px; --corner-width: 132px; }
+    .topbar { flex-wrap: nowrap; }
+    .topbar nav { flex: 0 0 auto; order: 0; margin-left: auto; gap: 2px; }
+    .topbar nav button, #map-layers summary { min-width: 30px; height: 32px; min-height: 32px; padding: 0 4px; }
+    .topbar .brand, #weather-summary, #lighting, .pause-label { display: none; }
+    .time-controls #pause { min-width: 36px; }
+    #sandbox-dock > button, #sandbox-dock .tabs button, body:not(.catalog-open) #sandbox-dock .tabs button { height: 30px; min-height: 30px; }
+    .tool-panel .tool { flex-direction: row; min-width: 0; }
+    .tool-panel .tool-description { display: none; }
+    #map-view-controls #zoom-slider { display: none; }
+    #map-view-controls .zoom-controls { grid-template-columns: 38px minmax(0, 1fr) 38px; }
+}

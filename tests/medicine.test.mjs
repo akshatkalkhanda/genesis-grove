@@ -153,7 +153,7 @@ test('damage reasons are real events, bounded, and preserved with medical state 
         p => { p.medical_role = 'wizard'; },
         p => { p.medical_work = { timer: 1, cargo: 4, source: null }; }]) {
         const corrupt = structuredClone(data); change(corrupt.people.find(p => p.id === patient.id));
-        assert.throws(() => World.deserialize(corrupt), /valid Genesis/);
+        assert.throws(() => World.deserialize(corrupt), /valid Yugantar/);
     }
     const legacy = structuredClone(data);
     for (const p of legacy.people) { delete p.health_history; delete p.recovering; delete p.medical_role; delete p.medical_work; }

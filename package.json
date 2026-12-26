@@ -1,8 +1,8 @@
 {
   "name": "genesis-grove",
-  "version": "0.37.1",
+  "version": "0.38.0",
   "description": "An original living-world god sandbox for macOS and Windows",
-  "author": "Genesis Grove",
+  "author": "Yugantar contributors",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -45,7 +45,7 @@
   },
   "build": {
     "appId": "io.genesisgrove.sandbox",
-    "productName": "Genesis Grove",
+    "productName": "Yugantar",
     "asar": true,
     "files": [
       "src/**/*",

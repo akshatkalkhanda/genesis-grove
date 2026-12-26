@@ -217,16 +217,16 @@ test('older saves default justice state and malformed or duplicate cases and pat
     const { world: with_case, people } = setup();
     const c = reported_case(with_case, people[1], people[2]);
     const duplicate_case = with_case.serialize(); duplicate_case.justice.cases.push(structuredClone(c));
-    assert.throws(() => World.deserialize(duplicate_case), /valid Genesis Grove world file/);
+    assert.throws(() => World.deserialize(duplicate_case), /valid Yugantar world file/);
     const malformed_case = with_case.serialize(); malformed_case.justice.cases[0].status = 'teleported';
-    assert.throws(() => World.deserialize(malformed_case), /valid Genesis Grove world file/);
+    assert.throws(() => World.deserialize(malformed_case), /valid Yugantar world file/);
 
     const staffed = setup();
     for (let step = 0; step < 8; step++) staffed.world.step(0.125);
     assert.equal(staffed.world.justice.patrols.length, 1);
     const duplicate_patrol = staffed.world.serialize();
     duplicate_patrol.justice.patrols.push(structuredClone(duplicate_patrol.justice.patrols[0]));
-    assert.throws(() => World.deserialize(duplicate_patrol), /valid Genesis Grove world file/);
+    assert.throws(() => World.deserialize(duplicate_patrol), /valid Yugantar world file/);
 });
 
 test('justice summary and wellbeing are pure paused-world projections', () => {

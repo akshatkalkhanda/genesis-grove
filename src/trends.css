@@ -1,19 +1,19 @@
 #open-trends { width: 100%; margin-top: 10px; }
 #trends-dialog { width: min(680px, calc(100vw - 32px)); }
 .trend-views { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
-.trend-views [aria-pressed=true] { background: #a8c777; color: #142117; border-color: #dbf0ad; }
+.trend-views [aria-pressed=true] { background: #f3c14b; color: #131420; border-color: #f6d179; }
 #trends-body { min-height: 300px; }
-#trends-body > svg { display: block; width: 100%; height: auto; border-radius: 6px; background: #14271f; touch-action: pan-y; cursor: crosshair; }
-.trend-grid { stroke: #35493b; }
-.trend-cursor { stroke: #a9bda0; stroke-dasharray: 3 3; }
-.trend-axis { fill: #adc0a6; font-size: 11px; font-variant-numeric: tabular-nums; }
+#trends-body > svg { display: block; width: 100%; height: auto; border-radius: 6px; background: #131525; touch-action: pan-y; cursor: crosshair; }
+.trend-grid { stroke: #313447; }
+.trend-cursor { stroke: #a4a8b9; stroke-dasharray: 3 3; }
+.trend-axis { fill: #aaadbc; font-size: 11px; font-variant-numeric: tabular-nums; }
 .trend-line { fill: none; stroke-width: 2; stroke-linejoin: round; }
-.trend-dot { stroke: #14271f; stroke-width: 2; }
-#trends-body .trend-readout { margin: 0 0 6px; font-size: 14px; font-weight: 650; color: #e1ecd6; }
+.trend-dot { stroke: #131525; stroke-width: 2; }
+#trends-body .trend-readout { margin: 0 0 6px; font-size: 14px; font-weight: 650; color: #dfe1ee; }
 .trend-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px 18px; margin: 12px 0; padding: 0; list-style: none; font-size: 13px; }
 .trend-legend li { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .trend-legend svg { flex-shrink: 0; }
 .trend-name { min-width: 0; overflow-wrap: anywhere; }
-.trend-legend b { margin-left: auto; color: #eef6e4; font-variant-numeric: tabular-nums; }
-#trends-body .trend-summary { margin: 8px 0; font-size: 12px; line-height: 1.6; color: #b7c8ae; }
+.trend-legend b { margin-left: auto; color: #eef0f6; font-variant-numeric: tabular-nums; }
+#trends-body .trend-summary { margin: 8px 0; font-size: 12px; line-height: 1.6; color: #b2b5c4; }
 #trends-body .trend-empty { padding: 60px 20px; text-align: center; font-size: 14px; }

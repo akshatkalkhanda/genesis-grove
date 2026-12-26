@@ -68,5 +68,5 @@ jobs:
           test -s notes.md
           mapfile -d '' packages < <(find release -type f \( -name '*.zip' -o -name '*.exe' \) -print0)
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Genesis Grove $TAG" --notes-file notes.md \
+            --title "Yugantar $TAG" --notes-file notes.md \
             "${packages[@]}" release/SHA256SUMS

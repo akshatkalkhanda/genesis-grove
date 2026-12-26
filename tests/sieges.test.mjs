@@ -133,10 +133,10 @@ test('saved attacker pressure roundtrips and legacy unattributed pressure cannot
     assert.equal(loaded.villages[1].siege, 0.25); assert.equal(loaded.villages[1].alive, true);
     for (const value of [attacker.id + 999999, defender.id, '1', NaN, -1]) {
         const invalid = structuredClone(saved); invalid.villages[1].siege_attacker_id = value;
-        assert.throws(() => World.deserialize(invalid), /valid Genesis/);
+        assert.throws(() => World.deserialize(invalid), /valid Yugantar/);
     }
     const excessive = structuredClone(saved); excessive.villages[1].siege = 49;
-    assert.throws(() => World.deserialize(excessive), /valid Genesis/);
+    assert.throws(() => World.deserialize(excessive), /valid Yugantar/);
 });
 
 test('town capture keeps town and resident identities, preserves facilities and releases own captives', () => {
@@ -235,9 +235,9 @@ test('capital surrender has a reserved slot when ordinary colony capacity is ful
     assert.equal(world.colonies.length, 241); assert.equal(world.colonies.at(-1).former_capital_id, defender.id);
     roundtrip(world);
     const corrupt = world.serialize(); corrupt.colonies.at(-1).former_capital_id = attacker.id;
-    assert.throws(() => World.deserialize(corrupt), /valid Genesis/);
+    assert.throws(() => World.deserialize(corrupt), /valid Yugantar/);
     const duplicate = world.serialize(); duplicate.colonies[0].former_capital_id = defender.id;
-    assert.throws(() => World.deserialize(duplicate), /valid Genesis/);
+    assert.throws(() => World.deserialize(duplicate), /valid Yugantar/);
 });
 
 test('capture is atomic on peace or invalid stock and budget validation includes internal cargo', () => {
@@ -254,7 +254,7 @@ test('capture is atomic on peace or invalid stock and budget validation includes
     const invalid = fixture(); invalid.attacker.ore.iron = 120000000;
     invalid.world.trades.push({ id: invalid.world.next_id++, from_id: invalid.defender.id,
         to_id: invalid.attacker.id, good: 'iron', amount: 10, progress: 0.5, duration: 20, kind: 'caravan' });
-    assert.throws(() => World.deserialize(invalid.world.serialize()), /valid Genesis/);
+    assert.throws(() => World.deserialize(invalid.world.serialize()), /valid Yugantar/);
     let before = invalid.world.serialize();
     assert.equal(invalid.world.conquer_site(invalid.defender, invalid.attacker.id), false);
     assert.deepEqual(invalid.world.serialize(), before);

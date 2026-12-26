@@ -1,10 +1,12 @@
-# Genesis Grove
+# Yugantar
+
+*Formerly Genesis Grove. Existing saves and exported worlds still work.*
 
 An original, offline, pixel-art god sandbox. Shape islands, start civilizations, introduce wildlife, and change the course of their history with divine powers. Inspired by the world-sandbox genre; no WorldBox code, artwork, branding, or packaged assets are used.
 
 [**Play in browser**](https://akshatkalkhanda.github.io/genesis-grove/) · [**Download for Mac (Apple silicon) or Windows**](https://github.com/akshatkalkhanda/genesis-grove/releases/latest) · [**Watch gameplay**](https://akshatkalkhanda.github.io/genesis-grove/media/gameplay.mp4)
 
-[![Pixel-art islands with growing settlements in Genesis Grove](docs/media/gameplay.webp)](https://akshatkalkhanda.github.io/genesis-grove/)
+[![Pixel-art islands with growing settlements in Yugantar](docs/media/gameplay.webp)](https://akshatkalkhanda.github.io/genesis-grove/)
 
 ## Play
 
@@ -25,7 +27,7 @@ npm ci
 npm start
 ```
 
-If a macOS build has already been made, open `dist/mac-arm64/Genesis Grove.app` (Apple silicon) or `dist/mac/Genesis Grove.app` (Intel). Desktop packages include their own runtime; players do not need Node.js.
+If a macOS build has already been made, open `dist/mac-arm64/Yugantar.app` (Apple silicon) or `dist/mac/Yugantar.app` (Intel). Desktop packages include their own runtime; players do not need Node.js.
 
 Version 0.32.0 fixes [owned building plots, local farms/windmills and mountain-face mining](docs/settlement-land.md).
 

@@ -16,4 +16,4 @@ createServer(async (req, res) => {
         const content = await readFile(filename);
         res.writeHead(200, { 'Content-Type': mime[path.extname(filename)] || 'application/octet-stream', 'Cache-Control': 'no-store' }); res.end(content);
     } catch { res.writeHead(404); res.end('Not found'); }
-}).listen(port, '127.0.0.1', () => console.log(`Genesis Grove: http://127.0.0.1:${port}`));
+}).listen(port, '127.0.0.1', () => console.log(`Yugantar: http://127.0.0.1:${port}`));

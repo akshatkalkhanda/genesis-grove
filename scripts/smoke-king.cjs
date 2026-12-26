@@ -63,7 +63,7 @@ app.whenReady().then(async () => {
         heir.parents = [{ id: king.id, name: king.name }];
         kingdom.food = 1000;
         const index = process.argv.includes('--packaged')
-            ? path.join(__dirname, '..', 'dist', 'mac-arm64', 'Genesis Grove.app', 'Contents', 'Resources', 'app.asar', 'index.html')
+            ? path.join(__dirname, '..', 'dist', 'mac-arm64', 'Yugantar.app', 'Contents', 'Resources', 'app.asar', 'index.html')
             : path.join(__dirname, '..', 'index.html');
         await win.loadFile(index);
         await win.webContents.insertCSS('* {transition:none!important;animation:none!important;scroll-behavior:auto!important}');
