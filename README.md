@@ -4,9 +4,9 @@
 
 An original, offline, pixel-art god sandbox. Shape islands, start civilizations, introduce wildlife, and change the course of their history with divine powers. Inspired by the world-sandbox genre; no WorldBox code, artwork, branding, or packaged assets are used.
 
-[**Play in browser**](https://akshatkalkhanda.github.io/genesis-grove/) · [**Download for Mac (Apple silicon) or Windows**](https://github.com/akshatkalkhanda/genesis-grove/releases/latest) · [**Watch gameplay**](https://akshatkalkhanda.github.io/genesis-grove/media/gameplay.mp4)
+[**Play in browser**](https://akshatkalkhanda.github.io/yugantar/) · [**Download for Mac (Apple silicon) or Windows**](https://github.com/akshatkalkhanda/yugantar/releases/latest) · [**Watch gameplay**](https://akshatkalkhanda.github.io/yugantar/media/gameplay.mp4)
 
-[![Pixel-art islands with growing settlements in Yugantar](docs/media/gameplay.webp)](https://akshatkalkhanda.github.io/genesis-grove/)
+[![Pixel-art islands with growing settlements in Yugantar](docs/media/gameplay.webp)](https://akshatkalkhanda.github.io/yugantar/)
 
 ## Play
 
