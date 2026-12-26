@@ -81,7 +81,7 @@ app.whenReady().then(async () => {
 
         for (const width of [1024, 720]) {
             win.setSize(width, 768); await delay(200);
-            const layout = await js(`(()=>{const footer=document.querySelector('footer'),controls=[...document.querySelectorAll('.time-controls > *')]
+            const layout = await js(`(()=>{const footer=document.querySelector('.topbar'),controls=[...document.querySelectorAll('.time-controls > *')]
                 .filter(e=>e.getClientRects().length),sound=document.querySelector('#sound'),fr=footer.getBoundingClientRect();
                 const rs=controls.map(e=>e.getBoundingClientRect());
                 const overlap=rs.some((a,i)=>rs.slice(i+1).some(b=>a.left<b.right-0.5&&b.left<a.right-0.5));
@@ -89,11 +89,11 @@ app.whenReady().then(async () => {
                     documentOverflow:document.documentElement.scrollWidth>innerWidth,soundVisible:!!sound.getClientRects().length,
                     soundOverlap:!!sound.getClientRects().length&&rs.some(r=>{const s=sound.getBoundingClientRect();
                         return r.left<s.right-0.5&&s.left<r.right-0.5&&r.top<s.bottom-0.5&&s.top<r.bottom-0.5})};})()`);
-            assert.equal(layout.overlap, false, `${width}px footer controls do not overlap`);
-            assert.equal(layout.overflow, false, `${width}px footer controls fit inside footer`);
+            assert.equal(layout.overlap, false, `${width}px time controls do not overlap`);
+            assert.equal(layout.overflow, false, `${width}px time controls fit inside the top strip`);
             assert.equal(layout.documentOverflow, false, `${width}px document has no horizontal overflow`);
             assert.equal(layout.soundOverlap, false, `${width}px sound control does not overlap time controls`);
-            checks.push(`${width}px footer controls fit without overlap or overflow${layout.soundVisible ? ', with sound visible' : ', sound hidden by responsive layout'}`);
+            checks.push(`${width}px time controls fit without overlap or overflow${layout.soundVisible ? ', with sound visible' : ', sound hidden by responsive layout'}`);
         }
         assert.deepEqual(errors, []);
         console.log(JSON.stringify({ checks, observed_200x_sim_seconds: advanced,

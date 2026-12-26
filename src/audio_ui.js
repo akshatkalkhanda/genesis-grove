@@ -6,7 +6,9 @@ export function bind_audio_ui(audio) {
             $(`audio-${key}-volume`).value = String(Math.round(audio.settings[key] * 100));
             $(`audio-${key}-value`).textContent = `${Math.round(audio.settings[key] * 100)}%`;
         }
-        $('sound').textContent = audio.settings.enabled ? '♫ Sound on' : '♫ Sound off';
+        $('sound').querySelector('.button-icon').textContent = audio.settings.enabled ? '🔊' : '🔇';
+        $('sound').title = audio.settings.enabled ? 'Sound is on' : 'Sound is off';
+        $('sound').setAttribute('aria-label', `${$('sound').title} · open sound settings`);
         $('audio-status').textContent = '';
     };
     const start_failed = () => { $('audio-status').textContent = 'Sound could not start. Try enabling it again.'; };

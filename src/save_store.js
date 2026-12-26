@@ -28,7 +28,7 @@ export function indexed_backend(provider = globalThis.indexedDB) {
                 if (!request.result.objectStoreNames.contains('records')) request.result.createObjectStore('records', { keyPath: 'id' });
             };
             request.onerror = () => fail(request.error || new Error('Device storage could not be opened.'));
-            request.onblocked = () => fail(new Error('Close other Genesis Grove windows and try again.'));
+            request.onblocked = () => fail(new Error('Close other Yugantar windows and try again.'));
             request.onsuccess = () => {
                 if (ended) { request.result.close(); return; }
                 ended = true;

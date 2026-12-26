@@ -56,7 +56,7 @@ test('save validation rejects malformed, unknown and null clothing styles', () =
     for (const style of [[], ['female'], 'other-style', null]) {
         const malformed = structuredClone(valid);
         malformed.people[0].outfit_style = style;
-        assert.throws(() => World.deserialize(malformed), /valid Genesis Grove world file/,
+        assert.throws(() => World.deserialize(malformed), /valid Yugantar world file/,
             `rejects outfit_style ${JSON.stringify(style)}`);
     }
 });

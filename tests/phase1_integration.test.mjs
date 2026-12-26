@@ -78,7 +78,7 @@ test('needs import requires both finite coordinates or no coordinates', () => {
         invalid.people[0].needs.intent = { action: 'Seeking food', reason: 'Following a food target.',
             holding: false, ...coordinates };
         assert.equal(valid_needs(invalid.people[0], invalid.time), false);
-        assert.throws(() => World.deserialize(invalid), /valid Genesis/);
+        assert.throws(() => World.deserialize(invalid), /valid Yugantar/);
     }
     const valid = world.serialize();
     valid.people[0].needs.intent = { action: 'Seeking food', reason: 'Following a food target.',

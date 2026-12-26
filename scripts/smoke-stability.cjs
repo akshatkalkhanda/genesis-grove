@@ -52,7 +52,7 @@ app.whenReady().then(async () => {
             ? JSON.parse(await fs.readFile(process.env.GENESIS_STABILITY_WORLD, 'utf8')) : fixture.serialize();
         World.deserialize(save);
         const packaged = path.join(__dirname, '..',
-            'dist/mac-arm64/Genesis Grove.app/Contents/Resources/app.asar/index.html');
+            'dist/mac-arm64/Yugantar.app/Contents/Resources/app.asar/index.html');
         await win.loadFile(process.env.GENESIS_SMOKE_INDEX
             || (process.argv.includes('--packaged') ? packaged : path.join(__dirname, '..', 'index.html')));
         await click('#menu-load');

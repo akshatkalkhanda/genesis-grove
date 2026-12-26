@@ -102,5 +102,5 @@ test('legacy saves gain safe defaults and malformed new state is rejected',()=>{
     const restored=World.deserialize(legacy);assert.equal(restored.people[0].diet_id,'omnivore');
     assert.equal(restored.people[0].id,legacy.people[0].id);assert.deepEqual(restored.people[0].trait_ids,[]);
     const bad=restored.serialize();bad.people[0].needs.nutrition=-1;
-    assert.throws(()=>World.deserialize(bad),/valid Genesis/);
+    assert.throws(()=>World.deserialize(bad),/valid Yugantar/);
 });

@@ -30,7 +30,7 @@ test('adult crew board, consume meals, travel with their vehicle and survive sav
     assert.ok(balloon.x !== 50 || balloon.y !== 50);
     assert.deepEqual(World.deserialize(world.serialize()).machines, world.machines);
     const bad = world.serialize(); bad.machines[0].crew_id = bad.next_id + 1;
-    assert.throws(() => World.deserialize(bad), /valid Genesis/);
+    assert.throws(() => World.deserialize(bad), /valid Yugantar/);
     pilot.health = 0; const x = balloon.x, y = balloon.y;
     advance_machines(world, 1, technology_level, RESEARCH_COSTS);
     assert.equal(balloon.x, x); assert.equal(balloon.y, y); assert.equal(balloon.crew_aboard, false);

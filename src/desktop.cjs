@@ -3,7 +3,7 @@ const path = require('node:path');
 function create_window() {
     const win = new BrowserWindow({
         width: 1440, height: 940, minWidth: 760, minHeight: 580,
-        title: 'Genesis Grove', backgroundColor: '#17221d',
+        title: 'Yugantar', backgroundColor: '#10131f',
         webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true }
     });
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -12,7 +12,7 @@ function create_window() {
 }
 app.whenReady().then(() => {
     const template = [
-        ...(process.platform === 'darwin' ? [{ label: 'Genesis Grove', submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { type: 'separator' }, { role: 'quit' }] }] : []),
+        ...(process.platform === 'darwin' ? [{ label: 'Yugantar', submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { type: 'separator' }, { role: 'quit' }] }] : []),
         { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
         { label: 'View', submenu: [{ role: 'togglefullscreen' }, { role: 'reload' }] },
         { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'close' }] }

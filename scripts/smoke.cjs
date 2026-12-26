@@ -57,7 +57,7 @@ app.whenReady().then(async () => {
     const clear_canvas_point = () => js(`(()=>{const c=genesis.camera(),r=document.querySelector('#world').getBoundingClientRect(),s=6*c.base*c.zoom;for(let y=5;y<123;y+=3)for(let x=5;x<187;x+=3){const px=Math.round(r.x+c.origin.x+(x+.5)*s),py=Math.round(r.y+c.origin.y+(y+.5)*s);if(document.elementFromPoint(px,py)?.id==='world')return{x:px,y:py,index:y*192+x};}return null})()`);
     const visible_tile = predicate => js(`(()=>{const w=genesis.snapshot(),c=genesis.camera(),r=document.querySelector('#world').getBoundingClientRect(),s=6*c.base*c.zoom;for(let y=4;y<124;y++)for(let x=4;x<188;x++){if(!(${predicate}))continue;const px=Math.round(r.x+c.origin.x+(x+.5)*s),py=Math.round(r.y+c.origin.y+(y+.5)*s);if(document.elementFromPoint(px,py)?.id==='world')return{x:px,y:py,index:y*192+x,world_x:x,world_y:y};}return null})()`);
     try {
-        const packaged_index = path.join(__dirname, '..', 'dist', 'mac-arm64', 'Genesis Grove.app', 'Contents', 'Resources', 'app.asar', 'index.html');
+        const packaged_index = path.join(__dirname, '..', 'dist', 'mac-arm64', 'Yugantar.app', 'Contents', 'Resources', 'app.asar', 'index.html');
         const game_index = process.env.GENESIS_SMOKE_INDEX || (process.argv.includes('--packaged') ? packaged_index : path.join(__dirname, '..', 'index.html'));
         await win.loadFile(game_index);
         // Hidden windows do not reliably advance compositor transitions on Windows.
@@ -89,11 +89,11 @@ app.whenReady().then(async () => {
         checks.push('Main menu previews and starts a chosen world');
         assert.equal(await js('document.getElementById("observe").getAttribute("aria-pressed")'), 'true');
         assert.equal(await js('document.body.classList.contains("catalog-open")'), false);
-        assert.equal(await js('document.querySelector(".tool-panel").getBoundingClientRect().width === 0 || getComputedStyle(document.querySelector(".tool-panel")).display === "none"'), true);
-        const unobscured_ratio = await js(`(()=>{const v=document.querySelector('#viewport').getBoundingClientRect(),selectors=['.tool-panel','#sandbox-dock','.map-actions','#paused-banner','#map-view-controls','footer','.info-panel','#save-status','#layer-legend'];const rects=selectors.map(s=>document.querySelector(s)).filter(e=>e&&!e.hidden&&getComputedStyle(e).display!=='none'&&getComputedStyle(e).visibility!=='hidden').map(e=>e.getBoundingClientRect()).filter(r=>r.width&&r.height&&r.right>v.left&&r.left<v.right&&r.bottom>v.top&&r.top<v.bottom).map(r=>({left:Math.max(v.left,r.left),right:Math.min(v.right,r.right),top:Math.max(v.top,r.top),bottom:Math.min(v.bottom,r.bottom)}));const xs=[v.left,v.right,...rects.flatMap(r=>[r.left,r.right])].sort((a,b)=>a-b);let covered=0;for(let i=0;i<xs.length-1;i++){const left=xs[i],right=xs[i+1];if(right<=left)continue;const mid=(left+right)/2,ys=rects.filter(r=>r.left<mid&&r.right>mid).map(r=>[r.top,r.bottom]).sort((a,b)=>a[0]-b[0]);let length=0,start,end;for(const [top,bottom] of ys){if(start===undefined){start=top;end=bottom}else if(top>end){length+=end-start;start=top;end=bottom}else end=Math.max(end,bottom)}if(start!==undefined)length+=end-start;covered+=(right-left)*length}return (v.width*v.height-covered)/(innerWidth*innerHeight)})()`);
-        assert.ok(unobscured_ratio >= 0.8, `Unobstructed map must occupy at least 80% of 1366x768 (actual ${unobscured_ratio})`);
+        assert.equal(await js('document.querySelectorAll("#tools [aria-pressed=true]").length'), 0, 'No tool may be armed while observing');
+        const unobscured_ratio = await js(`(()=>{const v=document.querySelector('#viewport').getBoundingClientRect(),selectors=['.tool-panel','#sandbox-dock','.map-corner','.topbar','#paused-banner','#map-view-controls','footer','.info-panel','#save-status','#layer-legend'];const rects=selectors.map(s=>document.querySelector(s)).filter(e=>e&&!e.hidden&&getComputedStyle(e).display!=='none'&&getComputedStyle(e).visibility!=='hidden').map(e=>e.getBoundingClientRect()).filter(r=>r.width&&r.height&&r.right>v.left&&r.left<v.right&&r.bottom>v.top&&r.top<v.bottom).map(r=>({left:Math.max(v.left,r.left),right:Math.min(v.right,r.right),top:Math.max(v.top,r.top),bottom:Math.min(v.bottom,r.bottom)}));const xs=[v.left,v.right,...rects.flatMap(r=>[r.left,r.right])].sort((a,b)=>a-b);let covered=0;for(let i=0;i<xs.length-1;i++){const left=xs[i],right=xs[i+1];if(right<=left)continue;const mid=(left+right)/2,ys=rects.filter(r=>r.left<mid&&r.right>mid).map(r=>[r.top,r.bottom]).sort((a,b)=>a[0]-b[0]);let length=0,start,end;for(const [top,bottom] of ys){if(start===undefined){start=top;end=bottom}else if(top>end){length+=end-start;start=top;end=bottom}else end=Math.max(end,bottom)}if(start!==undefined)length+=end-start;covered+=(right-left)*length}return (v.width*v.height-covered)/(innerWidth*innerHeight)})()`);
+        assert.ok(unobscured_ratio >= 0.72, `Unobstructed map must occupy at least 72% of 1366x768 (actual ${unobscured_ratio})`);
         await fs.writeFile(path.join(artifact_dir, 'observe-idle-1366x768.png'), (await win.webContents.capturePage()).toPNG());
-        checks.push('Observe opens on an unobstructed map-first view at 1366x768');
+        checks.push('Observe opens with the map covering most of the screen at 1366x768');
         assert.equal(await js('window.genesis.stats().villages'), 3); checks.push('Initial populated world renders');
         assert.equal(await js('new Set(genesis.snapshot().villages.map(v => v.color)).size'), 3);
         assert.equal(await js('document.getElementById("age-label").textContent'), 'STONE AGE');
@@ -396,7 +396,7 @@ app.whenReady().then(async () => {
         checks.push('Recovery list loads the selected protected world');
         await load_record(emerald_slot, '#saved-worlds-list');
         assert.equal(await js('genesis.snapshot().name'), 'The Emerald Isles'); assert.ok(await js('genesis.stats().population > 0')); checks.push('Load restores the selected named populated world');
-        await click('#inspect');
+        await click('#observe');
         win.webContents.sendInputEvent({ type: 'mouseMove', x: Math.round(middle.x), y: Math.round(middle.y) });
         await js(`(()=>{
             const p = new PointerEvent('pointermove', { bubbles: true, clientX: ${Math.round(middle.x)}, clientY: ${Math.round(middle.y)} });
@@ -584,7 +584,7 @@ app.whenReady().then(async () => {
         await click('#load');
         await js(`(()=>{const input=document.getElementById('import'),dt=new DataTransfer();dt.items.add(new File([${JSON.stringify(JSON.stringify(medical_world))}],'medical-showcase.json',{type:'application/json'}));input.files=dt.files;input.dispatchEvent(new Event('change'))})()`);
         await await_paused_fixture(medical_world, 'medical showcase import');
-        if (!await js('document.querySelector("#inspect").classList.contains("active")')) await click('#inspect');
+        if (!await js('document.querySelector("#observe").getAttribute("aria-pressed")==="true"')) await click('#observe');
         const patient_point = await js(`(()=>{const c=genesis.camera(),r=document.querySelector('#world').getBoundingClientRect(),p=genesis.snapshot().people.find(p=>p.id===${patient.id});return{x:Math.round(r.x+c.origin.x+p.x*6*c.base*c.zoom),y:Math.round(r.y+c.origin.y+p.y*6*c.base*c.zoom)}})()`);
         win.webContents.sendInputEvent({ type: 'mouseDown', ...patient_point, button: 'left', clickCount: 1 });
         win.webContents.sendInputEvent({ type: 'mouseUp', ...patient_point, button: 'left', clickCount: 1 });
@@ -694,7 +694,7 @@ app.whenReady().then(async () => {
         assert.ok(await js('(()=>{const types=new Set(genesis.snapshot().villages[0].buildings.map(b=>b.type));return ["school","church","temple","well","granary","market","monument"].every(type=>types.has(type))})()'));
         checks.push('Civic districts render schools, sanctuaries, wells, granaries and markets with basic-needs status');
         await click('#close-world-info'); await click('#zoom-reset');
-        if (!await js('document.querySelector("#inspect").classList.contains("active")')) await click('#inspect');
+        if (!await js('document.querySelector("#observe").getAttribute("aria-pressed")==="true"')) await click('#observe');
         for (const kind of ['boat', 'balloon']) {
             const vessel_point = await js(`(()=>{const c=genesis.camera(),r=document.querySelector('#world').getBoundingClientRect(),m=genesis.snapshot().machines.find(m=>m.kind==='${kind}');return{x:Math.round(r.x+c.origin.x+m.x*6*c.base*c.zoom),y:Math.round(r.y+c.origin.y+m.y*6*c.base*c.zoom),id:m.crew_id}})()`);
             win.webContents.sendInputEvent({ type: 'mouseMove', x: vessel_point.x, y: vessel_point.y });

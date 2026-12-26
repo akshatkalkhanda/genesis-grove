@@ -31,5 +31,5 @@ test('older saves gain identity and lifetime XP while keeping their actual healt
     assert.ok(creature_stats(restored.people[0]).max_health > 200);
     assert.deepEqual(World.deserialize(restored.serialize()).serialize(), restored.serialize());
     saved.people[0].health = 2000;
-    assert.throws(() => World.deserialize(saved), /valid Genesis/);
+    assert.throws(() => World.deserialize(saved), /valid Yugantar/);
 });

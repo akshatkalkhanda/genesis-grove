@@ -4,66 +4,80 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'">
-    <title>Genesis Grove · A little world, in your hands</title>
+    <title>Yugantar · Every age begins with you</title>
     <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
     <link rel="stylesheet" href="src/style.css">
     <link rel="stylesheet" href="src/ui.css">
     <link rel="stylesheet" href="src/layout.css">
     <link rel="stylesheet" href="src/sandbox.css">
     <link rel="stylesheet" href="src/trends.css">
+    <link rel="stylesheet" href="src/hud.css">
 </head>
 <body class="controls-collapsed">
     <header class="topbar">
-        <a class="brand" href="#" aria-label="Genesis Grove home"><img src="assets/mark.svg" alt=""><span>GENESIS <b>GROVE</b><small>A LITTLE WORLD, IN YOUR HANDS</small></span></a>
-        <div class="world-title"><span class="live-dot"></span><span><small>CURRENT WORLD</small><b id="world-name">The Emerald Isles</b></span><span class="tag" id="world-type">SANDBOX</span></div>
-        <span id="time-summary" aria-label="World year and age"></span>
-        <nav aria-label="World menu"><button id="menu"><span class="button-icon" aria-hidden="true">☰</span> Menu</button><button id="new-world"><span class="button-icon" aria-hidden="true">＋</span> New world</button><button id="world-info"><span class="button-icon" aria-hidden="true">▤</span> World</button><button id="diplomacy"><span class="button-icon" aria-hidden="true">⚑</span> Kingdoms</button><span class="nav-divider"></span><button id="save" class="quiet-action"><span class="button-icon compact-only" aria-hidden="true">⇩</span>Save</button><button id="load" class="quiet-action"><span class="button-icon compact-only" aria-hidden="true">❐</span>Worlds</button><button id="help" class="icon-button" aria-label="How to play" title="How to play"><span class="button-icon">?</span><span class="compact-only">Help</span></button></nav>
+        <a class="brand" href="#" aria-label="Yugantar home"><img src="assets/mark.svg" alt=""><span>Yugantar</span></a>
+        <div class="time-controls"><button id="pause" class="primary-time" title="Pause or resume (Space)">Ⅱ Pause</button><span class="speed-label">SPEED</span><button data-speed="1" class="active">1×</button><button data-speed="2">2×</button><button data-speed="5">5×</button><button data-speed="20">20×</button><button data-speed="200" title="Experimental 200× speed; actual speed depends on world size and CPU" aria-label="200 times speed (experimental)">200×</button></div>
+        <div class="status-chips"><span id="time-summary" aria-label="World year and age"></span><button id="lighting" class="lighting-clock" title="Day and night settings">☀ 08:24</button><button id="weather-summary">☁ Calm</button><span id="world-counts"></span></div>
+        <nav aria-label="World menu">
+            <button id="world-info" title="World overview" aria-label="World overview"><span class="button-icon" aria-hidden="true">🌍</span><span class="nav-label">World</span></button>
+            <button id="diplomacy" title="Kingdoms and diplomacy" aria-label="Kingdoms and diplomacy"><span class="button-icon" aria-hidden="true">👑</span><span class="nav-label">Kingdoms</span></button>
+            <button id="technology" title="Technology ages and unlocks" aria-label="Technology ages and unlocks"><span class="button-icon" aria-hidden="true">⏳</span><span class="nav-label">Ages</span></button>
+            <details id="map-layers"><summary title="Map layers"><span class="button-icon" aria-hidden="true">🗺️</span><span class="nav-label">Layers</span></summary><div class="layer-options" role="group" aria-label="Map layers"><label><input type="radio" name="map-layer" value="terrain"> Terrain</label><label><input type="radio" name="map-layer" value="political" checked> Kingdoms</label><label><input type="radio" name="map-layer" value="armies"> Armies</label><label><input type="radio" name="map-layer" value="routes"> Routes</label><label><input type="radio" name="map-layer" value="resources"> Resources</label><button id="borders" class="active" aria-pressed="true">Territory borders</button></div></details>
+            <span class="nav-divider"></span>
+            <button id="presentation" title="Quiet view (F8)" aria-label="Quiet view (F8)"><span class="button-icon" aria-hidden="true">👁</span><span class="nav-label nav-label-compact">View</span></button>
+            <button id="save" title="Save this world" aria-label="Save this world"><span class="button-icon" aria-hidden="true">💾</span><span class="nav-label nav-label-compact">Save</span></button>
+            <button id="load" title="Saved worlds" aria-label="Saved worlds"><span class="button-icon" aria-hidden="true">📂</span><span class="nav-label nav-label-compact">Worlds</span></button>
+            <button id="sound" title="Sound effects and ambience" aria-label="Sound effects and ambience"><span class="button-icon" aria-hidden="true">🔇</span><span class="nav-label nav-label-compact">Sound</span></button>
+            <button id="help" title="How to play" aria-label="How to play"><span class="button-icon" aria-hidden="true">❔</span><span class="nav-label nav-label-compact">Help</span></button>
+            <button id="new-world" title="New world" aria-label="New world"><span class="button-icon" aria-hidden="true">＋</span><span class="nav-label nav-label-compact">New</span></button>
+            <button id="menu" title="Main menu" aria-label="Main menu"><span class="button-icon" aria-hidden="true">☰</span><span class="nav-label nav-label-compact">Menu</span></button>
+        </nav>
     </header>
     <main>
         <aside class="creator-sidebar" id="creator-controls" aria-label="Creator controls">
             <div class="creator-heading"><span class="eyebrow">CREATOR CONTROLS</span><button id="toggle-controls" aria-expanded="true" aria-controls="creator-controls" aria-label="Collapse creator controls" title="Collapse creator controls">‹</button></div>
             <div class="map-label"><span class="live-dot"></span><b id="age-label">STONE AGE</b><small id="season">Spring · Year 1</small><div class="age-track"><i id="age-progress"></i></div><div class="age-stages" aria-label="Technology ages"><span>Stone</span><span>Copper</span><span>Bronze</span><span>Iron</span><span>Steel</span><span>Renaissance</span><span>Gunpowder</span><span>Industrial</span><span>Modern</span><span>Lightyear</span><span>Interstellar</span><span>Alien</span><span>Supreme</span><span>Cosmic dust</span></div></div>
             <section class="tool-description" aria-live="polite"><div class="active-tool-heading"><span id="selected-icon">◆</span><div><small>ACTIVE TOOL</small><h2 id="selected-name">Meadow</h2></div></div><p id="selected-description">Lay down fertile ground. Every great civilization starts somewhere.</p><strong id="selected-action">DRAG ON THE MAP TO PAINT</strong></section>
-            <section class="brush-section"><div class="row"><label for="brush">Brush size</label><span id="brush-value">4 tiles</span></div><input id="brush" type="range" min="1" max="12" value="4"><div class="brush-preview"><i></i><i></i><i></i><i></i><i></i></div></section>
-            <section class="view-settings" aria-label="Map view controls"><div class="row"><h2>World view</h2><button id="lighting" class="lighting-clock" title="Day and night settings">☀ 08:24</button></div><div class="map-bottom"><div class="map-hint" id="interaction-hint"><b>Meadow selected</b><span>Drag to paint · right-drag to move · scroll to zoom</span></div><div class="zoom-controls"><button id="zoom-out" aria-label="Zoom out">−</button><input id="zoom-slider" type="range" min="0" max="100" value="12" aria-label="Map zoom" title="Drag to set map zoom"><button id="zoom-reset" title="Fit world">100%</button><button id="zoom-in" aria-label="Zoom in">＋</button></div></div></section>
+            <section class="brush-section"><div class="row"><label for="brush">Brush size</label><span id="brush-value">4 tiles</span></div><input id="brush" type="range" min="1" max="12" value="4" hidden><div id="brush-sizes" class="brush-sizes" role="group" aria-label="Brush size"></div></section>
+            <section class="view-settings" aria-label="Map view controls"><div class="row"><h2>World view</h2></div><div class="map-bottom"><div class="map-hint" id="interaction-hint"><b>Meadow selected</b><span>Drag to paint · right-drag to move · scroll to zoom</span></div><div class="zoom-controls"><button id="zoom-out" aria-label="Zoom out">−</button><input id="zoom-slider" type="range" min="0" max="100" value="12" aria-label="Map zoom" title="Drag to set map zoom"><button id="zoom-reset" title="Fit world">100%</button><button id="zoom-in" aria-label="Zoom in">＋</button></div></div></section>
             <details class="quick-start" id="creation-guide" open><summary><span>Getting started</span><span id="guide-progress">0/3</span></summary><button id="guide-land" data-guide-step="land"><i>1</i><span><b>Shape some land</b><small>Choose Land, then drag on the map</small></span></button><button id="guide-people" data-guide-step="people"><i>2</i><span><b>Add a people</b><small>Place settlers on walkable land</small></span></button><button id="guide-time" data-guide-step="time"><i>3</i><span><b>Let time move</b><small>Press Resume and watch them grow</small></span></button></details>
             <p class="creator-shortcuts"><kbd>SPACE</kbd> pause <span>·</span> right-drag to pan<br><kbd>I</kbd> inspect <span>·</span> scroll to zoom</p>
         </aside>
         <aside class="tool-panel" aria-label="Tool catalog">
             <div class="panel-heading"><div><div class="eyebrow">BUILD YOUR WORLD</div><h1>Creator tools</h1></div><span>6 categories</span></div>
             <div class="tabs" role="tablist" aria-label="Power categories">
-                <button role="tab" data-category="terrain" aria-selected="true"><span>◆</span> Land</button>
-                <button role="tab" data-category="life" aria-selected="false"><span>♟</span> People</button>
-                <button role="tab" data-category="creatures" aria-selected="false"><span>♧</span> Animals</button>
-                <button role="tab" data-category="plants" aria-selected="false"><span>♠</span> Plants</button>
-                <button role="tab" data-category="nature" aria-selected="false"><span>☁</span> Nature</button>
-                <button role="tab" data-category="powers" aria-selected="false"><span>ϟ</span> Events</button>
+                <button role="tab" data-category="terrain" aria-selected="true"><span>🏝️</span> Land</button>
+                <button role="tab" data-category="life" aria-selected="false"><span>🧑</span> People</button>
+                <button role="tab" data-category="creatures" aria-selected="false"><span>🦌</span> Animals</button>
+                <button role="tab" data-category="plants" aria-selected="false"><span>🌳</span> Plants</button>
+                <button role="tab" data-category="nature" aria-selected="false"><span>⛅</span> Nature</button>
+                <button role="tab" data-category="powers" aria-selected="false"><span>⚡</span> Events</button>
             </div>
             <div id="catalog-summary" class="catalog-summary" aria-live="polite"></div>
             <div id="tools" class="tools"></div>
         </aside>
         <section id="viewport" aria-label="Interactive world. Click and drag to use your selected power.">
             <canvas id="world" aria-label="Living pixel world"></canvas>
-            <div class="map-top"><div class="map-actions"><button id="technology" title="Technology ages and unlocks">⚙ Ages</button><details id="map-layers"><summary>Layers</summary><div class="layer-options" role="group" aria-label="Map layers"><label><input type="radio" name="map-layer" value="terrain"> Terrain</label><label><input type="radio" name="map-layer" value="political" checked> Kingdoms</label><label><input type="radio" name="map-layer" value="armies"> Armies</label><label><input type="radio" name="map-layer" value="routes"> Routes</label><label><input type="radio" name="map-layer" value="resources"> Resources</label></div></details><button id="presentation" aria-pressed="false" title="Quiet presentation view (F8)">View</button><button id="borders" class="active" title="Show territory borders">⚑ Borders</button><button id="inspect" title="Inspect a tile (I)">⌕ Inspect</button></div></div>
+            <div class="map-corner"><div class="minimap-frame"><canvas id="minimap" width="192" height="128" aria-label="World overview"></canvas><i id="minimap-view" aria-hidden="true"></i></div><div id="map-view-controls" aria-label="Map view"></div><div id="save-status" role="status" aria-live="polite">New world · not saved yet</div></div>
             <div id="world-tooltip" hidden></div><div id="layer-legend" hidden></div>
             <section id="entity-card" class="entity-card" aria-label="Selected creature details" hidden></section>
             <div id="toast" role="status" hidden></div>
-            <div id="save-status" role="status" aria-live="polite">New world · not saved yet</div>
+
             <div class="paused-banner" id="paused-banner" hidden>Ⅱ &nbsp; PAUSED — EDIT SAFELY</div>
         </section>
         <aside class="info-panel" aria-label="World information drawer">
-            <div class="drawer-heading"><div class="eyebrow">WORLD AT A GLANCE</div><button id="close-world-info" aria-label="Close world information">×</button></div>
+            <div class="drawer-heading"><div><div class="eyebrow" id="world-type">SANDBOX</div><h2 id="world-name">The Emerald Isles</h2></div><button id="close-world-info" aria-label="Close world information">×</button></div>
             <section class="world-pulse" aria-live="polite"><span id="world-state-icon">Ⅱ</span><div><small id="world-state-kicker">SIMULATION PAUSED</small><strong id="world-state-title">Shape the world safely</strong><p id="world-state-detail">Time is stopped while you create.</p></div></section>
             <div class="year"><span id="year">1</span><div>YEAR<small id="era">Stone Age · stone clubs</small></div><span class="sun">☀</span></div>
             <div class="stats"><div><span class="stat-icon people">♟</span><span>Population</span><strong id="population">0</strong></div><div><span class="stat-icon villages">⚔</span><span>Soldiers</span><strong id="soldiers">0</strong></div><div><span class="stat-icon villages">⌂</span><span>Kingdoms</span><strong id="villages">0</strong></div><div><span class="stat-icon villages">⚑</span><span>Towns</span><strong id="towns">0</strong></div><div><span class="stat-icon animals">♧</span><span>Wildlife</span><strong id="wildlife">0</strong></div><div><span class="stat-icon trees">♠</span><span>Trees</span><strong id="trees">0</strong></div></div>
             <button id="open-trends">World trends ↗</button>
             <div class="section-heading"><h2>Kingdoms</h2><span id="civ-count">0</span></div><div id="survival" class="survival" hidden></div><div id="civilizations"></div><section id="selected-kingdom" class="selected-kingdom" aria-label="Selected kingdom details" hidden></section>
             <div class="section-heading chronicle-title"><h2>Latest events</h2><button id="open-history">View history ↗</button></div><div id="chronicle"></div>
-            <div class="overview"><div class="row"><span class="eyebrow">A SMALL PERSPECTIVE</span><button id="fit" title="Fit world">↗</button></div><canvas id="minimap" width="192" height="128" aria-label="World overview"></canvas><div class="row"><span id="land-percent">0% land</span><span>192 × 128</span></div></div>
+            <div class="overview"><div class="row"><span class="eyebrow">A SMALL PERSPECTIVE</span><button id="fit" title="Fit world">↗</button></div><div class="row"><span id="land-percent">0% land</span><span>192 × 128</span></div></div>
         </aside>
     </main>
-    <div id="map-view-controls" aria-label="Map view"><button id="weather-summary">☁ Nature</button></div>
-    <footer><button id="exit-presentation" hidden>Exit view · F8</button><div class="time-controls"><button id="pause" class="primary-time" title="Pause or resume (Space)">Ⅱ Pause</button><span class="speed-label">SPEED</span><button data-speed="1" class="active">1×</button><button data-speed="2">2×</button><button data-speed="5">5×</button><button data-speed="20">20×</button><button data-speed="200" title="Experimental 200× speed; actual speed depends on world size and CPU" aria-label="200 times speed (experimental)">200× · EXP</button></div><div id="sandbox-dock" role="group" aria-label="World tools"><button id="observe" aria-pressed="true"><span class="button-icon" aria-hidden="true">⌕</span> Observe</button></div><div class="footer-message" id="footer-status"><span>◆</span> Meadow · drag on the map to paint</div><button id="sound" title="Sound effects and ambience">♫ Sound off</button></footer>
+
+    <footer><button id="exit-presentation" hidden>Exit view · F8</button><div id="sandbox-dock" role="group" aria-label="World tools"><button id="observe" aria-pressed="true"><span class="button-icon" aria-hidden="true">⌕</span> Observe</button></div><div class="footer-message" id="footer-status"><span>◆</span> Meadow · drag on the map to paint</div></footer>
     <dialog id="character-dialog" aria-labelledby="character-heading">
         <div class="character-dialog-header"><div><div class="eyebrow">INDIVIDUAL LIFE</div><h2 id="character-heading">Traits &amp; diet</h2><strong id="character-target"></strong></div><button data-close aria-label="Close traits and diet">×</button></div>
         <p class="character-editor-note">Use Grant, Remove or Apply diet to change this creature. Closing the editor makes no further changes.</p>
@@ -74,7 +88,7 @@
     </dialog>
     <dialog id="audio-dialog" aria-labelledby="audio-heading"><div class="eyebrow">SOUND</div><h2 id="audio-heading">Hear your world.</h2><label class="checkbox"><input id="audio-enabled" type="checkbox"> Enable sound</label><label>Sound effects <output id="audio-effects-value">65%</output><input id="audio-effects-volume" type="range" min="0" max="100" value="65"></label><label>Ambient sound <output id="audio-ambience-value">18%</output><input id="audio-ambience-volume" type="range" min="0" max="100" value="18"></label><p id="audio-status" role="status"></p><div class="dialog-buttons"><button id="audio-preview">Preview sound</button><button class="primary" data-close>Done</button></div></dialog>
     <div id="start-screen" class="start-screen" role="region" aria-label="Main menu">
-        <div class="start-card"><div class="menu-mark"><img src="assets/mark.svg" alt=""><div><span>A LITTLE WORLD, IN YOUR HANDS</span><h2>Genesis <em>Grove</em></h2></div></div>
+        <div class="start-card"><div class="menu-mark"><img src="assets/mark.svg" alt=""><div><span>EVERY AGE BEGINS WITH YOU</span><h2>Yugantar</h2></div></div>
             <p id="start-message">Shape the land, place life, and watch history unfold.</p>
             <div id="start-home" class="start-actions"><button id="menu-resume" hidden><span aria-hidden="true">▶</span><b>Return to world</b><small>Continue this session</small></button><button id="menu-create" class="primary"><span aria-hidden="true">＋</span><b>Create world</b><small>Generate or paint a map</small></button><button id="menu-continue"><span aria-hidden="true">↻</span><b>Continue save</b><small>Open your latest saved copy</small></button><button id="menu-load" class="menu-secondary"><span aria-hidden="true">⇧</span><b>Worlds &amp; import</b><small>Named saves and world files</small></button></div>
             <div id="start-ready" class="start-actions" hidden><button id="menu-start" class="primary"><span>▶</span><b>Start simulation</b><small>Let civilizations begin</small></button><button id="menu-paint"><span>◆</span><b>Keep shaping</b><small>Paint while time is paused</small></button><button id="menu-edit"><span>↻</span><b>Different world</b><small>Return to world setup</small></button></div>

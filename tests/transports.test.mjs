@@ -329,7 +329,7 @@ test('old saves load without transports and malformed orders are rejected', () =
     at_stage(world, 'sail');
     const reject = (label, change) => {
         const data = world.serialize(); change(data.transports[0], data);
-        assert.throws(() => World.deserialize(data), /valid Genesis Grove/, label);
+        assert.throws(() => World.deserialize(data), /valid Yugantar world/, label);
     };
     reject('unknown stage', order => { order.stage = 'fly'; });
     reject('unknown reason', order => { order.reason = 'toString'; });

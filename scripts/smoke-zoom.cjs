@@ -65,7 +65,7 @@ app.whenReady().then(async () => {
         for (let i = 0; i < 8; i++) home.buildings.push({ type: i % 2 ? 'farm' : 'windmill', x: 90 + i * 2, y: 72, growth: 0, harvests: 0 });
         world.revision++;
         const game_index = process.argv.includes('--packaged')
-            ? path.join(__dirname, '..', 'dist', 'mac-arm64', 'Genesis Grove.app', 'Contents', 'Resources', 'app.asar', 'index.html')
+            ? path.join(__dirname, '..', 'dist', 'mac-arm64', 'Yugantar.app', 'Contents', 'Resources', 'app.asar', 'index.html')
             : path.join(__dirname, '..', 'index.html');
         await win.loadFile(game_index);
         await win.webContents.insertCSS('* {transition:none!important;animation:none!important;scroll-behavior:auto!important}');

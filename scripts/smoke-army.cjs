@@ -80,7 +80,7 @@ app.whenReady().then(async () => {
         world.set_relation(home.id, enemy.id, 'war');
         world.plan_armies(new Map([[home.id, new Set([enemy.id])], [enemy.id, new Set([home.id])]]));
         const packaged_index = path.join(__dirname, '..', 'dist', 'mac-arm64',
-            'Genesis Grove.app', 'Contents', 'Resources', 'app.asar', 'index.html');
+            'Yugantar.app', 'Contents', 'Resources', 'app.asar', 'index.html');
         const game_index = process.env.GENESIS_SMOKE_INDEX || (process.argv.includes('--packaged')
             ? packaged_index : path.join(__dirname, '..', 'index.html'));
         await win.loadFile(game_index);

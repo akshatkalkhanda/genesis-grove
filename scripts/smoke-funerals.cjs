@@ -61,7 +61,7 @@ app.whenReady().then(async () => {
         await fs.writeFile(path.join(artifacts, 'fixture.json'), JSON.stringify(fixture));
 
         const index = process.env.GENESIS_SMOKE_INDEX || (process.argv.includes('--packaged')
-            ? path.join(__dirname, '..', 'dist', 'mac-arm64', 'Genesis Grove.app', 'Contents',
+            ? path.join(__dirname, '..', 'dist', 'mac-arm64', 'Yugantar.app', 'Contents',
                 'Resources', 'app.asar', 'index.html') : path.join(__dirname, '..', 'index.html'));
         await win.loadFile(index);
         await win.webContents.insertCSS('* {transition:none!important;animation:none!important;scroll-behavior:auto!important}');
